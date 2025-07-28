@@ -1,0 +1,148 @@
+# Example GraphQL Queries and Mutations for Prety Backend
+
+# 1. Create a new user
+mutation CreateUser {
+  createUser(
+    createUserInput: {
+      email: "user@example.com"
+      username: "testuser"
+      password: "password123"
+    }
+  ) {
+    id
+    email
+    username
+    createdAt
+  }
+}
+
+# 2. Login user
+mutation Login {
+  login(loginInput: { email: "user@example.com", password: "password123" })
+}
+
+# 3. Create a project
+mutation CreateProject {
+  createProject(
+    createProjectInput: {
+      name: "My First Project"
+      description: "A test project for the code editor"
+    }
+    ownerId: "user-id-here"
+  ) {
+    id
+    name
+    description
+    ownerId
+    createdAt
+  }
+}
+
+# 4. Get all projects for a user
+query GetProjects {
+  projects(ownerId: "user-id-here") {
+    id
+    name
+    description
+    createdAt
+    owner {
+      id
+      username
+    }
+    files {
+      id
+      name
+      path
+    }
+  }
+}
+
+# 5. Create a file
+mutation CreateFile {
+  createFile(
+    createFileInput: {
+      name: "index.html"
+      path: "/src/index.html"
+      content: "<!DOCTYPE html>\n<html>\n<head>\n  <title>My App</title>\n</head>\n<body>\n  <h1>Hello World!</h1>\n</body>\n</html>"
+      projectId: "project-id-here"
+    }
+  ) {
+    id
+    name
+    path
+    content
+    projectId
+    createdAt
+  }
+}
+
+# 6. Get all files for a project
+query GetFilesByProject {
+  filesByProject(projectId: "project-id-here") {
+    id
+    name
+    path
+    content
+    createdAt
+    project {
+      id
+      name
+    }
+  }
+}
+
+# 7. Update a file
+mutation UpdateFile {
+  updateFile(
+    updateFileInput: {
+      id: "file-id-here"
+      content: "<!DOCTYPE html>\n<html>\n<head>\n  <title>Updated App</title>\n</head>\n<body>\n  <h1>Hello Updated World!</h1>\n</body>\n</html>"
+    }
+  ) {
+    id
+    name
+    content
+    updatedAt
+  }
+}
+
+# 8. Get a specific user
+query GetUser {
+  user(id: "user-id-here") {
+    id
+    email
+    username
+    createdAt
+    projects {
+      id
+      name
+      description
+    }
+  }
+}
+
+# 9. Get all users
+query GetAllUsers {
+  users {
+    id
+    email
+    username
+    createdAt
+  }
+}
+
+# 10. Delete a file
+mutation DeleteFile {
+  removeFile(id: "file-id-here") {
+    id
+    name
+  }
+}
+
+# 11. Delete a project
+mutation DeleteProject {
+  removeProject(id: "project-id-here") {
+    id
+    name
+  }
+}
