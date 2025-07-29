@@ -11,8 +11,8 @@ export class AuthController {
     private jwtService: JwtService,
     private configService: ConfigService,
     private userService: UsersService,
-  ) {}
-  
+  ) { }
+
   @Get('google')
   @UseGuards(AuthGuard('google'))
   async googleAuth() {
@@ -23,9 +23,9 @@ export class AuthController {
   @UseGuards(AuthGuard('google'))
   async googleAuthRedirect(@Req() req, @Res() res: Response) {
 
-    const checkUser = await this.userService.checkEmail (req.user.email);
+    const checkUser = await this.userService.checkEmail(req.user.email);
     if (!checkUser) {
-      const newUser = await this.userService.createUser(req.user.email, `${req.user.firstName}${req.user.lastName?+" " + req.user.lastName:""}`, req.user.profile);
+      const newUser = await this.userService.createUser(req.user.firstname, req.user.email, null, req.user.profile);
       const accessToken = this.jwtService.sign(
         {
           sub: newUser.id,
