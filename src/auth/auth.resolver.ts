@@ -78,13 +78,42 @@ export class AuthResolver {
 
   @Mutation(() => Boolean)
   async signUp(@Args('signUp') signUpInput: CreateAuthInput) {
-    const isRegistered = await this.authService.checkEmail(signUpInput.email);
+    const isRegistered = await this.authService.getUserWithEmail(signUpInput.email);
 
-    if (isRegistered) {
+    if (isRegistered && isRegistered.isEmailVerified) {
       throw new ConflictException('Email already registered.');
-    }
-
-    const newUser = await this.authService.createUser(signUpInput.fullname, signUpInput.email, signUpInput.password);
+    } else if (isRegistered && !isRegistered.isEmailVerified) {
+      const verifyToken = this.jwtService.sign(
+        {
+          sub: isRegistered.id,
+          email: isRegistered.email,
+          fullname: isRegistered.fullname,
+          emailVerification: true,
+          iat: Date.now(),
+        },
+        { expiresIn: '1h', algorithm: 'RS256' },
+      );
+  
+      const verificationURL = `${this.configService.get('frontend.url')}/login/verify/${verifyToken}`;
+  
+      try {
+        await this.mailService.sendMail({
+          to: signUpInput.email,
+          from: '"Verify" <contact@spydroidapp.com>',
+          subject: 'Verify Email',
+          text: `${verifyToken}`,
+          template: 'verify',
+          context: {
+            verification_url: verificationURL,
+            user_email: signUpInput.email,
+          },
+        });
+        return true;
+      } catch (err) {
+        console.log(err);
+      }
+    } else {
+      const newUser = await this.authService.createUser(signUpInput.fullname, signUpInput.email, signUpInput.password);
 
     const verifyToken = this.jwtService.sign(
       {
@@ -97,7 +126,7 @@ export class AuthResolver {
       { expiresIn: '1h', algorithm: 'RS256' },
     );
 
-    const verificationURL = `${this.configService.get('frontend.url')}/auth/verify/${verifyToken}`;
+    const verificationURL = `${this.configService.get('frontend.url')}/login/verify/${verifyToken}`;
 
     try {
       await this.mailService.sendMail({
@@ -112,8 +141,9 @@ export class AuthResolver {
         },
       });
       return true;
-    } catch (err) {
-      console.log(err);
+      } catch (err) {
+        console.log(err);
+      }
     }
   }
 }
