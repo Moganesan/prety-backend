@@ -5,7 +5,7 @@ import * as bcrypt from 'bcryptjs';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService) { }
 
   async findAll(): Promise<User[]> {
     return await this.prisma.user.findMany();
@@ -17,6 +17,11 @@ export class UsersService {
     });
 
     if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    // Check if user has a password (for OAuth users who might not have passwords)
+    if (!user.password) {
       throw new UnauthorizedException('Invalid credentials');
     }
 

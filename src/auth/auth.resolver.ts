@@ -22,7 +22,7 @@ export class AuthResolver {
     private jwtService: JwtService,
     private mailService: MailerService,
     private configService: ConfigService,
-  ) {}
+  ) { }
 
   @Mutation(() => String)
   async login(
@@ -30,7 +30,7 @@ export class AuthResolver {
     @Context() ctx: { res: Response },
   ) {
     const user = await this.authService.validateUser(
-      loginInput.identifier,
+      loginInput.email,
       loginInput.password,
     );
 

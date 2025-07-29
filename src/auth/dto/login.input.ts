@@ -6,7 +6,7 @@ export class LoginInput {
   @Field()
   @IsString()
   @IsNotEmpty()
-  identifier: string;
+  email: string;
 
   @Field()
   @IsString()
