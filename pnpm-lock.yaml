@@ -65,6 +65,9 @@ importers:
       graphql-yoga:
         specifier: ^5.15.1
         version: 5.15.1(graphql@16.11.0)
+      handlebars.adapter:
+        specifier: link:@nestjs-modules/mailer/dist/adapters/handlebars.adapter
+        version: link:@nestjs-modules/mailer/dist/adapters/handlebars.adapter
       joi:
         specifier: ^17.13.3
         version: 17.13.3

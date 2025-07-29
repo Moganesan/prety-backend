@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { AppResolver } from './app.resolver';
 import { MailerModule } from '@nestjs-modules/mailer';
+import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
 import * as Joi from 'joi';
 import configuration from './config/configuration';
 import { AuthModule } from './auth/auth.module';
@@ -47,8 +48,10 @@ import { AuthModule } from './auth/auth.module';
             pass: configService.get('mail.pass'),
           },
         },
-        defaults: {
-          from: '"No Reply" <noreply@example.com>',
+        template: {
+          dir: process.cwd() + '/email-templates',
+          adapter: new HandlebarsAdapter(),
+          options: { strict: true },
         },
       }),
       inject: [ConfigService],

@@ -43,6 +43,7 @@
     "express": "^5.1.0",
     "graphql": "^16.11.0",
     "graphql-yoga": "^5.15.1",
+    "handlebars.adapter": "link:@nestjs-modules/mailer/dist/adapters/handlebars.adapter",
     "joi": "^17.13.3",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
