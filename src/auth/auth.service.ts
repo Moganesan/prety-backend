@@ -18,13 +18,13 @@ export class AuthService {
   }
 
   async createUser(
-    userName: string,
+    fullname: string,
     email: string,
     password: string,
     profile?: string,
   ): Promise<User> {
     return await this.userService.createUser(
-      userName,
+      fullname,
       email,
       password,
       profile,

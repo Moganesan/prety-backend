@@ -25,6 +25,10 @@ export class UsersService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    if (!user.isEmailVerified) {
+      throw new UnauthorizedException('Email not verified');
+    }
+
     const isPasswordValid = await bcrypt.compare(password, user.password);
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid credentials');
@@ -34,7 +38,7 @@ export class UsersService {
   }
 
   async createUser(
-    username: string,
+    fullname: string,
     email: string,
     password?: string,
     profile?: string,
@@ -43,7 +47,7 @@ export class UsersService {
     return await this.prisma.user.create({
       data: {
         password: password ? await bcrypt.hash(password, 10) : null,
-        username,
+        fullname,
         email,
         profile,
         isEmailVerified: false,

@@ -6,7 +6,7 @@ export class CreateAuthInput {
   @Field()
   @IsString()
   @IsNotEmpty()
-  username: string;
+  fullname: string;
 
   @Field()
   @IsEmail()
@@ -17,19 +17,4 @@ export class CreateAuthInput {
   @IsString()
   @IsNotEmpty()
   password: string;
-
-  @Field()
-  @IsString()
-  @IsNotEmpty()
-  session: string;
-
-  @Field()
-  @IsString()
-  @IsNotEmpty()
-  type: string;
-
-  @Field({ nullable: true })
-  @IsOptional()
-  @IsString()
-  accessToken?: string;
 }

@@ -30,7 +30,7 @@ export class AuthController {
         {
           sub: newUser.id,
           email: newUser.email,
-          username: newUser.username,
+          fullname: newUser.fullname,
           profile: newUser.profile,
         },
         { expiresIn: '30d', algorithm: 'RS256' },
@@ -49,7 +49,7 @@ export class AuthController {
       {
         sub: user.id,
         email: user.email,
-        username: user.username,
+        fullname: user.fullname,
         profile: user.profile,
       },
       { expiresIn: '30d', algorithm: 'RS256' },
