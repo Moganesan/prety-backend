@@ -1,0 +1,229 @@
+<html lang='en'>
+  <head>
+    <meta charset='UTF-8' />
+    <meta name='viewport' content='width=device-width, initial-scale=1.0' />
+    <title>Verify Your Email - Pretty</title>
+    <style>
+      /* Reset styles for email clients */
+      body,
+      table,
+      td,
+      p,
+      a,
+      li,
+      blockquote {
+        -webkit-text-size-adjust: 100%;
+        -ms-text-size-adjust: 100%;
+      }
+      table,
+      td {
+        mso-table-lspace: 0pt;
+        mso-table-rspace: 0pt;
+      }
+      img {
+        -ms-interpolation-mode: bicubic;
+        border: 0;
+        height: auto;
+        line-height: 100%;
+        outline: none;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body
+    style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;"
+  >
+    <!-- Email Container -->
+    <table
+      role='presentation'
+      cellspacing='0'
+      cellpadding='0'
+      border='0'
+      width='100%'
+      style='background-color: #f8fafc;'
+    >
+      <tr>
+        <td align='center' style='padding: 40px 20px;'>
+          <!-- Main Content Container -->
+          <table
+            role='presentation'
+            cellspacing='0'
+            cellpadding='0'
+            border='0'
+            width='600'
+            style='max-width: 600px; background-color: #ffffff !important; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); overflow: hidden;'
+          >
+
+            <!-- Header -->
+            <tr>
+              <td
+                style='background: linear-gradient(135deg, #59c480 0%, #1e8b46 100%); padding: 40px 40px 60px 40px; text-align: center;'
+              >
+                <!-- Logo/Brand -->
+                <div style='margin-bottom: 20px;'>
+                  <h1
+                    style='margin: 0; color: #ffffff !important; font-size: 32px; font-weight: 700; letter-spacing: -0.5px;'
+                  >
+                    Pretty
+                  </h1>
+                  <div
+                    style='margin-top: 8px; width: 40px; height: 3px; background-color: #ffffff !important; opacity: 0.8; margin-left: auto; margin-right: auto; border-radius: 2px;'
+                  ></div>
+                </div>
+
+                <!-- Welcome Message -->
+                <h2
+                  style='margin: 0; color: #ffffff !important; font-size: 24px; font-weight: 600; line-height: 1.3;'
+                >
+                  Welcome to Pretty!
+                </h2>
+                <p
+                  style='margin: 12px 0 0 0; color: #ffffff !important; font-size: 16px; line-height: 1.5;'
+                >
+                  We're excited to have you join our community of creators.
+                </p>
+              </td>
+            </tr>
+
+            <!-- Main Content -->
+            <tr>
+              <td style='padding: 40px 40px 20px 40px;'>
+                <!-- Verification Icon -->
+                <div style='text-align: center; margin-bottom: 30px;'>
+                  <img
+                    src='https://docs.google.com/uc?export=download&id=1IbgJehhUwfp7bRic9fS4fdCQVU9LWrWR'
+                    alt='Verified'
+                    width='40'
+                    height='40'
+                    style='position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);'
+                  />
+                </div>
+
+                <!-- Main Message -->
+                <h3
+                  style='margin: 0 0 16px 0; color: #1f2937; font-size: 20px; font-weight: 600; text-align: center; line-height: 1.3;'
+                >
+                  Verify Your Email Address
+                </h3>
+
+                {{!-- <p
+                  style='margin: 0 0 24px 0; color: #6b7280; font-size: 16px; line-height: 1.6; text-align: center;'
+                >
+                  To complete your registration and start sharing your stories
+                  with the world, please verify your email address by clicking
+                  the button below.
+                </p> --}}
+
+                <!-- CTA Button -->
+                <div style='text-align: center; margin: 32px 0;'>
+                  <a
+                    href='{{verification_url}}'
+                    style='display: inline-block; background: linear-gradient(135deg, #59c480 0%, #1e8b46 100%); color: #ffffff; text-decoration: none; padding: 16px 32px; border-radius: 8px; font-weight: 600; font-size: 16px; box-shadow: 0 4px 14px 0 rgba(102, 126, 234, 0.3); transition: all 0.2s ease;'
+                  >
+                    Verify Email Address
+                  </a>
+                </div>
+
+                <!-- Alternative Link -->
+                <p
+                  style='margin: 24px 0 0 0; color: #9ca3af; font-size: 14px; line-height: 1.5; text-align: center;'
+                >
+                  If the button doesn't work, copy and paste this link into your
+                  browser:<br />
+                  <a
+                    href='{{verification_url}}'
+                    style='color: #59c480; word-break: break-all; text-decoration: underline;'
+                  >
+                    {{verification_url}}
+                  </a>
+                </p>
+              </td>
+            </tr>
+
+            <!-- Security Notice -->
+            <tr>
+              <td style='padding: 0 40px 40px 40px;'>
+                <div
+                  style='background-color: #f9fafb; border-radius: 8px; padding: 20px; border-left: 4px solid #59c480;'
+                >
+                  <p
+                    style='margin: 0; color: #6b7280; font-size: 14px; line-height: 1.5;'
+                  >
+                    <strong style='color: #374151;'>Security Note:</strong>
+                    This verification link will expire in 1 hours. If you didn't
+                    create an account with pretty, you can safely ignore this
+                    email.
+                  </p>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td
+                style='background-color: #f9fafb; padding: 30px 40px; border-top: 1px solid #e5e7eb;'
+              >
+                <!-- What's Next -->
+                {{!-- <div style='margin-bottom: 20px;'>
+                  <h4
+                    style='margin: 0 0 12px 0; color: #374151; font-size: 16px; font-weight: 600;'
+                  >
+                    What's next?
+                  </h4>
+                  <ul
+                    style='margin: 0; padding-left: 20px; color: #6b7280; font-size: 14px; line-height: 1.6;'
+                  >
+                    <li style='margin-bottom: 8px;'>Complete your profile and
+                      add a bio</li>
+                    <li style='margin-bottom: 8px;'>Start following topics
+                      you're interested in</li>
+                    <li style='margin-bottom: 8px;'>Write your first story and
+                      share it with the community</li>
+                  </ul>
+                </div> --}}
+
+                <!-- Social Links -->
+                <div style='text-align: center; margin-bottom: 20px;'>
+                  <p
+                    style='margin: 0 0 12px 0; color: #6b7280; font-size: 14px;'
+                  >
+                    Follow us for future updates:
+                  </p>
+                  <div style='margin: 0;'>
+                    <a
+                      href='#'
+                      style='display: inline-block; margin: 0 8px; color: #59c480; text-decoration: none; font-size: 14px;'
+                    >Twitter</a>
+                    <span style='color: #d1d5db;'>•</span>
+                    <a
+                      href='#'
+                      style='display: inline-block; margin: 0 8px; color: #59c480; text-decoration: none; font-size: 14px;'
+                    >LinkedIn</a>
+                    <span style='color: #d1d5db;'>•</span>
+                    <a
+                      href='#'
+                      style='display: inline-block; margin: 0 8px; color: #59c480; text-decoration: none; font-size: 14px;'
+                    >Medium</a>
+                  </div>
+                </div>
+
+                <!-- Footer Text -->
+                <div
+                  style='text-align: center; border-top: 1px solid #e5e7eb; padding-top: 20px;'
+                >
+                  <p
+                    style='margin: 0; color: #9ca3af; font-size: 12px; line-height: 1.4;'
+                  >
+                    © 2024 Pretty. All rights reserved.<br />
+                    This email was sent to
+                    {{user_email}}.
+                  </p>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
