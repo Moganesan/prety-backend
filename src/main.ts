@@ -11,17 +11,23 @@ const server: Application = express(); // Create an Express server instance
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, new ExpressAdapter(server));
-  
+
   const configService = app.get(ConfigService);
-  
+
   app.use(cookieParser(configService.get('cookie.secret')));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
   app.enableCors({
     credentials: true,
-    origin: configService.get('frontend.url'),
+    origin: [
+      'http://localhost:3000',
+      'http://localhost:3000/',
+      configService.get('frontend.url'),
+    ].filter(Boolean), // Remove any undefined values
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
   });
-  
+
   const port = configService.get('port');
 
   await app.listen(port);
