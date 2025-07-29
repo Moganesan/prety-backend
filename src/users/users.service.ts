@@ -1,0 +1,88 @@
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { PrismaService } from '@/prisma/prisma.service';
+import { User } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
+
+@Injectable()
+export class UsersService {
+  constructor(private prisma: PrismaService) {}
+
+  async findAll(): Promise<User[]> {
+    return await this.prisma.user.findMany();
+  }
+
+  async validateUser(email: string, password: string): Promise<User> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    return user;
+  }
+
+  async createUser(
+    username: string,
+    email: string,
+    password: string,
+    profile?: string,
+  ): Promise<User> {
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    return await this.prisma.user.create({
+      data: {
+        username,
+        email,
+        password: hashedPassword,
+        profile,
+        isEmailVerified: false,
+      },
+    });
+  }
+
+  async checkEmail(email: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+    return !!user;
+  }
+
+  async getUserWithEmail(email: string): Promise<User> {
+    return await this.prisma.user.findUnique({
+      where: { email },
+    });
+  }
+
+  async getUserById(id: string): Promise<User> {
+    return await this.prisma.user.findUnique({
+      where: { id },
+    });
+  }
+
+  async updateUser(id: string, data: Partial<User>): Promise<User> {
+    return await this.prisma.user.update({
+      where: { id },
+      data,
+    });
+  }
+
+  async deleteUser(id: string): Promise<User> {
+    return await this.prisma.user.delete({
+      where: { id },
+    });
+  }
+
+  async verifyEmail(email: string): Promise<User> {
+    return await this.prisma.user.update({
+      where: { email },
+      data: { isEmailVerified: true },
+    });
+  }
+}
