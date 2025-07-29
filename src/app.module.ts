@@ -9,6 +9,7 @@ import { AppResolver } from './app.resolver';
 import { MailerModule } from '@nestjs-modules/mailer';
 import * as Joi from 'joi';
 import configuration from './config/configuration';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import configuration from './config/configuration';
       introspection: true,
       context: ({ req, res }) => ({ req, res }),
     }),
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],
