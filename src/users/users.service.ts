@@ -31,16 +31,15 @@ export class UsersService {
   async createUser(
     username: string,
     email: string,
-    password: string,
+    password?: string,
     profile?: string,
   ): Promise<User> {
-    const hashedPassword = await bcrypt.hash(password, 10);
 
     return await this.prisma.user.create({
       data: {
+        password: password ? await bcrypt.hash(password, 10) : null,
         username,
         email,
-        password: hashedPassword,
         profile,
         isEmailVerified: false,
       },

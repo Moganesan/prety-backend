@@ -94,38 +94,6 @@ export class AuthResolver {
         throw new ConflictException('User already registered');
       }
 
-      if (createUser.type == 'google') {
-        const { data } = await axios.get(
-          `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${createUser.accessToken}`,
-        );
-
-        if (!data?.email) throw new UnauthorizedException('Google Auth failed');
-
-        const newUser = await this.authService.createUser(
-          createUser.username,
-          data.email,
-          createUser.password,
-          decoded.profile,
-        );
-
-        const accessToken = this.jwtService.sign(
-          {
-            sub: newUser.id,
-            email: data.email,
-            username: newUser.username,
-          },
-          { expiresIn: '30d', algorithm: 'RS256' },
-        );
-
-        ctx.res.cookie('auth', accessToken, {
-          httpOnly: true,
-          expires: new Date(Date.now() + 31 * 24 * 3600 * 1000),
-          domain: this.configService.get('domain'),
-        });
-
-        return accessToken;
-      }
-
       const newUser = await this.authService.createUser(
         createUser.username,
         decoded.email,
