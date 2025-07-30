@@ -38,21 +38,28 @@ model Project {
   userId       String
   user         User           @relation(fields: [userId], references: [id])
   files        File[]
+  builds       Build[]
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   isPublic     Boolean        @default(false)
-  template     String? // AI template used
+  template     String? // Template used
+  buildStatus  String? // 'pending', 'building', 'success', 'failed'
+  buildUrl     String? // CDN URL for built project
+  prompt       String // Original user prompt
+  aiModel      String // 'gpt-4', 'gpt-3.5-turbo'
+  tokensUsed   Int? // Tokens consumed
+  cost         Float? // Cost in USD
   AIGeneration AIGeneration[]
 }
 
 model File {
   id        String   @id @default(cuid())
   name      String
-  path      String   // File path in project
-  content   String?  // NULL for S3-only files
-  s3Key     String?  // S3 key for asset files
-  type      String   // tsx, ts, css, png, jpg, etc.
-  size      Int      // File size in bytes
+  path      String? // File path in project
+  content   String? // NULL for S3-only files
+  s3Key     String? // S3 key for asset files
+  type      String // tsx, ts, css, png, jpg, etc.
+  size      Int // File size in bytes
   projectId String
   project   Project  @relation(fields: [projectId], references: [id])
   createdAt DateTime @default(now())
@@ -63,6 +70,17 @@ model File {
   @@index([projectId])
   @@index([type])
   @@index([isAsset])
+}
+
+model Build {
+  id          String    @id @default(cuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id])
+  status      String // 'pending', 'building', 'success', 'failed'
+  buildUrl    String? // CDN URL
+  logs        String? // Build logs
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
 }
 
 model AIGeneration {
