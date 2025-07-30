@@ -20,6 +20,7 @@ export class AuthGuard implements CanActivate {
     const request = this.getRequest(context);
     const token = this.extractTokenFromHeader(request);
 
+
     if (!token) {
       throw new UnauthorizedException();
     }

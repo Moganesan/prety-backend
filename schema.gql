@@ -5,7 +5,7 @@
 type User {
   id: String!
   email: String!
-  username: String!
+  fullname: String!
   bio: String
   profile: String
   isEmailVerified: Boolean!
@@ -23,7 +23,6 @@ type VerifyEmail {
 }
 
 type Query {
-  sayHello: String!
   health: String!
   verifyEmail(token: String!): VerifyEmail!
   users: [User!]!

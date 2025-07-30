@@ -9,7 +9,7 @@ export class User {
   email: string;
 
   @Field()
-  username: string;
+  fullname: string;
 
   @Field({ nullable: true })
   bio?: string;

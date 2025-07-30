@@ -38,7 +38,7 @@ export class AuthResolver {
     );
 
     ctx.res.cookie('auth', refresh_token, {
-      httpOnly: true,
+      httpOnly: false,
       secure: false,
       expires: new Date(Date.now() + 31 * 24 * 3600 * 1000),
     });
@@ -64,7 +64,7 @@ export class AuthResolver {
       );
 
       ctx.res.cookie('auth', refresh_token, {
-        httpOnly: true,
+        httpOnly: false,
         secure: false,
         expires: new Date(Date.now() + 31 * 24 * 3600 * 1000),
       });
