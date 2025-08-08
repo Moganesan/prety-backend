@@ -53,7 +53,6 @@ export class AuthResolver {
       if (!decoded.emailVerification) {
         throw new UnauthorizedException('Email not verified');
       }
-
       // Mark email as verified
       const user = await this.authService.verifyEmail(decoded.email);
 
