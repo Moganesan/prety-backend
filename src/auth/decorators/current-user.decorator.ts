@@ -1,8 +1,9 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
+import { UserContext } from '../types/user-context.type';
 
 export const CurrentUser = createParamDecorator(
-  (data: unknown, context: ExecutionContext) => {
+  (data: unknown, context: ExecutionContext): UserContext => {
     if (context.getType() === 'http') {
       const request = context.switchToHttp().getRequest();
       return request.user;
