@@ -24,6 +24,7 @@
     "db:push": "prisma db push"
   },
   "dependencies": {
+    "@aws-sdk/client-ecs": "^3.0.0",
     "@graphql-yoga/graphiql": "^4.4.0",
     "@nestjs-modules/mailer": "^2.0.2",
     "@nestjs/apollo": "^13.1.0",
