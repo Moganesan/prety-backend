@@ -1,7 +1,6 @@
 import { Resolver, Query, Mutation, Args, Context } from '@nestjs/graphql';
 import { JwtService } from '@nestjs/jwt';
 import { AuthService } from '@/auth/auth.service';
-import { Auth } from '@/auth/entities/auth.entity';
 import { LoginInput } from '@/auth/dto/login.input';
 import { Response } from 'express';
 import { CreateAuthInput } from '@/auth/dto/create-auth.input';

@@ -13,6 +13,7 @@ import configuration from './config/configuration';
 import { AuthModule } from './auth/auth.module';
 import { ECSModule } from './ecs/ecs.module';
 import { TemplatesModule } from './templates/templates.module';
+import { ProjectsModule } from './projects/projects.module';
 
 @Module({
   imports: [
@@ -82,6 +83,7 @@ import { TemplatesModule } from './templates/templates.module';
     AuthModule,
     ECSModule,
     TemplatesModule,
+    ProjectsModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],
