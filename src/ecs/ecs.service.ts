@@ -3,34 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { ECSClient, RunTaskCommand, DescribeTasksCommand, StopTaskCommand, ListTasksCommand, ExecuteCommandCommand } from '@aws-sdk/client-ecs';
 import { PrismaService } from '../prisma/prisma.service';
 import { TemplatesService } from '../templates/templates.service';
-
-export interface ECSContainerConfig {
-  projectId: string;
-  userId: string;
-  templateName: string; // Now just the template name
-  prompt: string;
-  modificationPrompt?: string;
-  port?: number;
-  memory?: string;
-  cpu?: string;
-}
-
-export interface ECSContainerResult {
-  taskArn: string;
-  clusterName: string;
-  status: 'PENDING' | 'RUNNING' | 'STOPPED' | 'FAILED';
-  publicUrl?: string;
-  logs?: string;
-}
-
-export interface ContainerStatus {
-  projectId: string;
-  taskArn: string;
-  status: string;
-  publicUrl?: string;
-  logs?: string;
-  lastUpdated: Date;
-}
+import { ECSContainerConfig, ECSContainerResult, ContainerStatus } from './entities/ecs-container.entity';
+import { ProjectModification } from './entities/project-modification.entity';
 
 @Injectable()
 export class ECSService {
@@ -524,13 +498,14 @@ export class ECSService {
     }
   }
 
-  async getModificationHistory(projectId: string): Promise<any[]> {
+  async getModificationHistory(projectId: string): Promise<ProjectModification[]> {
     try {
       const modifications = await this.prisma.projectModification.findMany({
         where: { projectId },
         orderBy: { timestamp: 'desc' },
         select: {
           id: true,
+          projectId: true,
           modificationPrompt: true,
           status: true,
           timestamp: true,
