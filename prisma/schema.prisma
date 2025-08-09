@@ -32,24 +32,53 @@ model User {
 }
 
 model Project {
-  id           String         @id @default(cuid())
-  name         String
-  description  String?
-  userId       String
-  user         User           @relation(fields: [userId], references: [id])
-  files        File[]
-  builds       Build[]
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  isPublic     Boolean        @default(false)
-  template     String? // Template used
-  buildStatus  String? // 'pending', 'building', 'success', 'failed'
-  buildUrl     String? // CDN URL for built project
-  prompt       String // Original user prompt
-  aiModel      String // 'gpt-4', 'gpt-3.5-turbo'
-  tokensUsed   Int? // Tokens consumed
-  cost         Float? // Cost in USD
-  AIGeneration AIGeneration[]
+  id               String         @id @default(cuid())
+  name             String
+  description      String?
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  files            File[]
+  builds           Build[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  isPublic         Boolean  @default(false)
+  template         String? // Template name (e.g., "vite-react-ts", "nextjs")
+  buildStatus      String? // 'pending', 'building', 'success', 'failed'
+  buildUrl         String? // CDN URL for built project
+  prompt           String // Original user prompt
+  aiModel          String // 'gpt-4', 'gpt-3.5-turbo'
+  tokensUsed       Int? // Tokens consumed
+  cost             Float? // Cost in USD
+  AIGeneration     AIGeneration[]
+  
+  // ECS Container fields
+  taskArn          String? // ECS task ARN
+  clusterName      String? // ECS cluster name
+  deploymentStatus String? // 'INITIALIZING', 'PENDING', 'RUNNING', 'STOPPED', 'FAILED', 'MODIFYING'
+  publicUrl        String? // Public URL of deployed website
+  
+  // Relations
+  modifications ProjectModification[]
+  templateInfo  Template? @relation(fields: [template], references: [name])
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  name        String   @unique // e.g., "vite-react-ts", "nextjs", "vue"
+  displayName String   // e.g., "Vite + React + TypeScript", "Next.js", "Vue.js"
+  description String?
+  s3Bucket    String   // S3 bucket name
+  s3Key       String   // S3 key (e.g., "vite-react-ts.zip")
+  category    String?  // e.g., "React", "Vue", "Next.js"
+  tags        String[] // e.g., ["react", "typescript", "vite"]
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  projects Project[]
+  
+  @@map("templates")
 }
 
 model File {
@@ -95,4 +124,19 @@ model AIGeneration {
   createdAt DateTime @default(now())
   tokens    Int?
   cost      Float?
+}
+
+model ProjectModification {
+  id                  String   @id @default(cuid())
+  projectId           String
+  project             Project  @relation(fields: [projectId], references: [id])
+  modificationPrompt  String   // The modification request
+  status              String   // 'PENDING', 'SUCCESS', 'FAILED'
+  timestamp           DateTime @default(now())
+  completedAt         DateTime?
+  errorMessage        String?  // Error message if failed
+  changesSummary      String?  // Summary of what was changed
+  
+  @@index([projectId])
+  @@index([timestamp])
 }
