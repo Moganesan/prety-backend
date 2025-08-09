@@ -11,6 +11,8 @@ import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handleba
 import * as Joi from 'joi';
 import configuration from './config/configuration';
 import { AuthModule } from './auth/auth.module';
+import { ECSModule } from './ecs/ecs.module';
+import { TemplatesModule } from './templates/templates.module';
 
 @Module({
   imports: [
@@ -34,6 +36,19 @@ import { AuthModule } from './auth/auth.module';
         MAIL_PORT: Joi.number().default(587),
         MAIL_USER: Joi.string().required(),
         MAIL_PASS: Joi.string().required(),
+        // ECS Configuration
+        AWS_REGION: Joi.string().default('us-east-1'),
+        AWS_ACCESS_KEY_ID: Joi.string(),
+        AWS_SECRET_ACCESS_KEY: Joi.string(),
+        AWS_ECS_CLUSTER_NAME: Joi.string(),
+        AWS_ECS_TASK_DEFINITION_ARN: Joi.string(),
+        AWS_SUBNET_ID: Joi.string(),
+        AWS_SECURITY_GROUP_ID: Joi.string(),
+        BACKEND_URL: Joi.string(),
+        CLI_TOOL_S3_BUCKET: Joi.string(),
+        CLI_TOOL_S3_KEY: Joi.string(),
+        TEMPLATE_S3_BUCKET: Joi.string(),
+        TEMPLATE_S3_KEY: Joi.string(),
       }),
     }),
     MailerModule.forRootAsync({
@@ -65,6 +80,8 @@ import { AuthModule } from './auth/auth.module';
       context: ({ req, res }) => ({ req, res }),
     }),
     AuthModule,
+    ECSModule,
+    TemplatesModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],
