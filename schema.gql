@@ -22,12 +22,92 @@ type VerifyEmail {
   refresh_token: String!
 }
 
+type Template {
+  id: String!
+  name: String!
+  displayName: String!
+  description: String
+  s3Bucket: String!
+  s3Key: String!
+  category: String
+  tags: [String!]!
+  isActive: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Project {
+  id: String!
+  userId: String!
+  name: String!
+  description: String
+  prompt: String!
+  template: String
+  aiModel: String!
+  buildStatus: String
+  buildUrl: String
+  isPublic: Boolean!
+  tokensUsed: Float
+  cost: Float
+  taskArn: String
+  clusterName: String
+  deploymentStatus: String
+  publicUrl: String
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type CreateProjectResult {
+  project: Project!
+  taskArn: String!
+  clusterName: String!
+  status: String!
+  publicUrl: String
+}
+
+type ModifyProjectResult {
+  project: Project!
+  taskArn: String!
+  clusterName: String!
+  status: String!
+  publicUrl: String
+}
+
+type ContainerStatus {
+  projectId: String!
+  taskArn: String!
+  status: String!
+  publicUrl: String
+  logs: String
+  lastUpdated: DateTime!
+}
+
+type ProjectModification {
+  id: String!
+  projectId: String!
+  modificationPrompt: String!
+  status: String!
+  timestamp: DateTime!
+  completedAt: DateTime
+  errorMessage: String
+  changesSummary: String
+}
+
 type Query {
   health: String!
   verifyEmail(token: String!): VerifyEmail!
   users: [User!]!
   user(id: String!): User!
   me: User!
+  getAllTemplates: [Template!]!
+  getTemplateByName(name: String!): Template
+  getTemplateById(id: String!): Template
+  getTemplatesByCategory(category: String!): [Template!]!
+  searchTemplates(query: String!): [Template!]!
+  getProject(projectId: String!): Project
+  getMyProjects: [Project!]!
+  getProjectStatus(projectId: String!): ContainerStatus
+  getProjectModificationHistory(projectId: String!): [ProjectModification!]!
 }
 
 type Mutation {
@@ -36,6 +116,10 @@ type Mutation {
   createUser(createUserInput: CreateUserInput!): User!
   updateUser(updateUserInput: UpdateUserInput!): User!
   removeUser(id: String!): User!
+  createProject(data: CreateProjectInput!): CreateProjectResult!
+  modifyProject(projectId: String!, data: ModifyProjectInput!): ModifyProjectResult!
+  deleteProject(projectId: String!): Boolean!
+  restartProject(projectId: String!): ContainerStatus!
 }
 
 input LoginInput {
@@ -63,4 +147,14 @@ input UpdateUserInput {
   password: String
   bio: String
   profile: String
+}
+
+input CreateProjectInput {
+  name: String!
+  prompt: String!
+  template: String
+}
+
+input ModifyProjectInput {
+  modificationPrompt: String!
 }
