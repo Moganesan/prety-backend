@@ -33,5 +33,17 @@ export default () => ({
     accessKeyId: process.env.AWS_ACCESS_KEY_ID,
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
     s3Bucket: process.env.AWS_S3_BUCKET,
+    ecsClusterName: process.env.AWS_ECS_CLUSTER_NAME,
+    ecsTaskDefinitionArn: process.env.AWS_ECS_TASK_DEFINITION_ARN,
+    subnetId: process.env.AWS_SUBNET_ID,
+    securityGroupId: process.env.AWS_SECURITY_GROUP_ID,
+  },
+  cliTool: {
+    s3Bucket: process.env.CLI_TOOL_S3_BUCKET,
+    s3Key: process.env.CLI_TOOL_S3_KEY,
+  },
+  template: {
+    s3Bucket: process.env.TEMPLATE_S3_BUCKET,
+    s3Key: process.env.TEMPLATE_S3_KEY,
   },
 });
