@@ -1,31 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-
-export interface CreateTemplateDto {
-  name: string;
-  displayName: string;
-  description?: string;
-  s3Bucket: string;
-  s3Key: string;
-  category?: string;
-  tags?: string[];
-}
-
-export interface UpdateTemplateDto {
-  displayName?: string;
-  description?: string;
-  s3Bucket?: string;
-  s3Key?: string;
-  category?: string;
-  tags?: string[];
-  isActive?: boolean;
-}
+import { CreateTemplateInput } from './dto/create-template.input';
+import { UpdateTemplateInput } from './dto/update-template.input';
 
 @Injectable()
 export class TemplatesService {
   constructor(private prisma: PrismaService) {}
 
-  async createTemplate(data: CreateTemplateDto) {
+  async createTemplate(data: CreateTemplateInput) {
     return this.prisma.template.create({
       data: {
         ...data,
@@ -53,7 +35,7 @@ export class TemplatesService {
     });
   }
 
-  async updateTemplate(id: string, data: UpdateTemplateDto) {
+  async updateTemplate(id: string, data: UpdateTemplateInput) {
     return this.prisma.template.update({
       where: { id },
       data: {
