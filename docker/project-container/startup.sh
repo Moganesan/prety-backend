@@ -50,7 +50,7 @@ aws s3 cp s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY cli-tool.zip
 # Extract the CLI tool
 echo "📦 Extracting CLI tool..."
 unzip -q cli-tool.zip -d cli-tool
-cd cli-tool
+cd cli-tool/pretty-cli
 
 # Install CLI tool dependencies
 echo "📦 Installing CLI tool dependencies..."
@@ -60,37 +60,26 @@ npm install
 echo "🔨 Building CLI tool..."
 npm run build
 
-# Link CLI tool globally
-echo "🔗 Linking CLI tool..."
-npm link
+
+# No global link; use npx for CLI tool
 
 # Clean up downloaded files
 rm -f /app/cli-tool.zip
 rm -f $PROJECT_DIR/template.zip
 
+
 # Go back to project directory
 cd $PROJECT_DIR/template
 
-# Run the CLI tool with the prompt
+# Run the CLI tool with the prompt using npx
 echo "🤖 Running CLI tool with prompt..."
 if [ -n "$MODIFICATION_PROMPT" ]; then
     echo "Modifying existing project with: $MODIFICATION_PROMPT"
-    
-    # Track modification start
-    curl -X POST "$BACKEND_URL/api/projects/$PROJECT_ID/modifications/start" \
-      -H "Content-Type: application/json" \
-      -d "{\"modificationPrompt\": \"$MODIFICATION_PROMPT\"}" || true
-    
-    # Run modification (container should have existing project)
-    pretty modify "$MODIFICATION_PROMPT"
-    
-    # Track modification completion
-    curl -X POST "$BACKEND_URL/api/projects/$PROJECT_ID/modifications/complete" \
-      -H "Content-Type: application/json" \
-      -d "{\"status\": \"SUCCESS\", \"changesSummary\": \"Modified website based on: $MODIFICATION_PROMPT\"}" || true
+    # npx will look for pretty in node_modules/.bin of the CLI tool
+    npx --prefix /app/cli-tool/pretty-cli pretty modify "$MODIFICATION_PROMPT"
 else
     echo "Creating new project with: $PROMPT"
-    pretty run "$PROMPT"
+    npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
 fi
 
 # Build the project
@@ -101,7 +90,7 @@ npm run build
 echo "🌐 Starting development server..."
 npm run dev -- --host 0.0.0.0 --port $PORT &
 
-# Wait for the server to start
+# Wait for the server to startj
 echo "⏳ Waiting for server to start..."
 sleep 15
 
@@ -120,10 +109,10 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     fi
     
     # Update project status in backend - CONTAINER IS NOW RUNNING
-    echo "📤 Updating project status to RUNNING..."
-    curl -X POST "$BACKEND_URL/api/projects/$PROJECT_ID/status" \
-      -H "Content-Type: application/json" \
-      -d "{\"status\": \"RUNNING\", \"publicUrl\": \"$PUBLIC_URL\"}" || true
+    # echo "📤 Updating project status to RUNNING..."
+    # curl -X POST "$BACKEND_URL/api/projects/$PROJECT_ID/status" \
+    #   -H "Content-Type: application/json" \
+    #   -d "{\"status\": \"RUNNING\", \"publicUrl\": \"$PUBLIC_URL\"}" || true
     
     # Keep container running
     echo "🔄 Container is ready. Keeping it running..."
