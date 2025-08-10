@@ -53,9 +53,6 @@ export class ECSContainerConfig {
   @Field()
   prompt: string;
 
-  @Field({ nullable: true })
-  modificationPrompt?: string;
-
   @Field(() => Int, { nullable: true })
   port?: number;
 

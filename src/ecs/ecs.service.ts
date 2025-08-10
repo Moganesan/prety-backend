@@ -295,10 +295,6 @@ export class ECSService {
                 value: config.prompt,
               },
               {
-                name: 'MODIFICATION_PROMPT',
-                value: config.modificationPrompt || '',
-              },
-              {
                 name: 'PORT',
                 value: (config.port || 3000).toString(),
               },
@@ -473,8 +469,8 @@ export class ECSService {
       const command = new ExecuteCommandCommand({
         cluster: this.clusterName,
         task: taskArn,
-        container: 'pretty-deployments',
-        command: `/bin/bash -c "cd /app/projects/${projectId}/template && pretty modify '${modificationPrompt}' && npm run build && npm run dev -- --host 0.0.0.0 --port 3000 &"`,
+        container: this.configService.get('aws.ecsClusterName'), // Use the actual container name from your ECS task definition
+        command: `/bin/bash -c "cd /app/projects/${projectId}/template && npx --prefix /app/cli-tool/pretty-cli pretty run '$prompt' && npm run build && serve -s dist -l 3000 &"`,
         interactive: false,
       });
 
