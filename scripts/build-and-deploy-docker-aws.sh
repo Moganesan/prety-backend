@@ -9,10 +9,10 @@ aws ecr get-login-password --region ap-south-1 | docker login --username AWS --p
 dos2unix docker/project-container/startup.sh
 
 # Build the Docker image for linux/amd64 platform using buildx
-docker buildx build --platform linux/amd64 -t docker/project-container/pretty-deployments:latest .
+docker buildx build --platform linux/amd64 -t pretty-deployments:latest docker/project-container/
 
 # Tag the built image with the ECR repository URI
-docker tag docker/project-container/pretty-deployments:latest 831513893453.dkr.ecr.ap-south-1.amazonaws.com/pretty-deployments:latest
+docker tag pretty-deployments:latest 831513893453.dkr.ecr.ap-south-1.amazonaws.com/pretty-deployments:latest
 
 # Push the tagged image to AWS ECR
 docker push 831513893453.dkr.ecr.ap-south-1.amazonaws.com/pretty-deployments:latest
