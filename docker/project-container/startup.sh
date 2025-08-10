@@ -85,14 +85,17 @@ npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
 echo "🔨 Building project..."
 LOG_FILE="$PROJECT_DIR/startup.log"
 exec > >(tee -a "$LOG_FILE") 2>&1
+
+set +e
 npm run build
 BUILD_EXIT_CODE=$?
+set -e
 
 # If errors are found in the log, extract and send only error lines to the CLI tool
 if grep -iq "error" "$LOG_FILE"; then
     echo "❌ Error found in logs, sending error lines to pretty CLI for auto-fix..."
     ERROR_LINES=$(grep -i "error" "$LOG_FILE" | tail -c 10000)
-    npx --prefix /app/cli-tool/pretty-cli pretty run "$ERROR_LINES"
+    npx --prefix /app/cli-tool/pretty-cli pretty run "fix this errors$ERROR_LINES"
 else
     echo "✅ No errors found in logs. Skipping auto-fix."
 fi
