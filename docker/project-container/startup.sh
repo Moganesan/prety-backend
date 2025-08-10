@@ -11,7 +11,6 @@ TEMPLATE_S3_KEY=${TEMPLATE_S3_KEY}
 CLI_TOOL_S3_BUCKET=${CLI_TOOL_S3_BUCKET}
 CLI_TOOL_S3_KEY=${CLI_TOOL_S3_KEY}
 PROMPT=${PROMPT}
-MODIFICATION_PROMPT=${MODIFICATION_PROMPT}
 PORT=${PORT:-3000}
 BACKEND_URL=${BACKEND_URL}
 AWS_REGION=${AWS_REGION}
@@ -73,14 +72,8 @@ cd $PROJECT_DIR/template
 
 # Run the CLI tool with the prompt using npx
 echo "🤖 Running CLI tool with prompt..."
-if [ -n "$MODIFICATION_PROMPT" ]; then
-    echo "Modifying existing project with: $MODIFICATION_PROMPT"
-    # npx will look for pretty in node_modules/.bin of the CLI tool
-    npx --prefix /app/cli-tool/pretty-cli pretty run "$MODIFICATION_PROMPT"
-else
-    echo "Creating new project with: $PROMPT"
-    npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
-fi
+echo "Creating new project with: $PROMPT"
+npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
 
 # Build the project and capture logs
 echo "🔨 Building project..."
