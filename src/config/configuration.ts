@@ -28,6 +28,9 @@ export default () => ({
   anthropic: {
     apiKey: process.env.ANTHROPIC_API_KEY,
   },
+  githubToken: process.env.GITHUB_TOKEN,
+  githubOrg: process.env.GITHUB_ORG || 'pretty-developer',
+  githubApiUrl: process.env.GITHUB_API_URL || 'https://api.github.com',
   aws: {
     region: process.env.AWS_REGION || 'us-east-1',
     accessKeyId: process.env.AWS_ACCESS_KEY_ID,
