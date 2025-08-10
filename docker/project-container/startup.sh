@@ -76,7 +76,7 @@ echo "🤖 Running CLI tool with prompt..."
 if [ -n "$MODIFICATION_PROMPT" ]; then
     echo "Modifying existing project with: $MODIFICATION_PROMPT"
     # npx will look for pretty in node_modules/.bin of the CLI tool
-    npx --prefix /app/cli-tool/pretty-cli pretty modify "$MODIFICATION_PROMPT"
+    npx --prefix /app/cli-tool/pretty-cli pretty run "$MODIFICATION_PROMPT"
 else
     echo "Creating new project with: $PROMPT"
     npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
@@ -93,7 +93,7 @@ BUILD_EXIT_CODE=$?
 if grep -iq "error" "$LOG_FILE"; then
     echo "❌ Error found in logs, sending error lines to pretty CLI for auto-fix..."
     ERROR_LINES=$(grep -i "error" "$LOG_FILE" | tail -c 10000)
-    npx --prefix /app/cli-tool/pretty-cli pretty fix "$ERROR_LINES"
+    npx --prefix /app/cli-tool/pretty-cli pretty run "$ERROR_LINES"
 else
     echo "✅ No errors found in logs. Skipping auto-fix."
 fi
