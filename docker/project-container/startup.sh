@@ -82,42 +82,50 @@ else
     npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
 fi
 
-# Build the project
+# Build the project and capture logs
 echo "🔨 Building project..."
+LOG_FILE="$PROJECT_DIR/startup.log"
+exec > >(tee -a "$LOG_FILE") 2>&1
 npm run build
+BUILD_EXIT_CODE=$?
+
+# If errors are found in the log, extract and send only error lines to the CLI tool
+if grep -iq "error" "$LOG_FILE"; then
+    echo "❌ Error found in logs, sending error lines to pretty CLI for auto-fix..."
+    ERROR_LINES=$(grep -i "error" "$LOG_FILE" | tail -c 10000)
+    npx --prefix /app/cli-tool/pretty-cli pretty fix "$ERROR_LINES"
+else
+    echo "✅ No errors found in logs. Skipping auto-fix."
+fi
 
 # Start the development server
 echo "🌐 Starting development server..."
 npm run dev -- --host 0.0.0.0 --port $PORT &
 
-# Wait for the server to startj
+# Wait for the server to start
 echo "⏳ Waiting for server to start..."
 sleep 15
 
 # Check if server is running
 if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     echo "✅ Server is running on port $PORT"
-    
     # Get the public IP (if available)
     PUBLIC_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || echo "")
-    
     if [ -n "$PUBLIC_IP" ]; then
         PUBLIC_URL="http://$PUBLIC_IP:$PORT"
         echo "🌍 Public URL: $PUBLIC_URL"
     else
         echo "⚠️  Public IP not available"
     fi
-    
     # Update project status in backend - CONTAINER IS NOW RUNNING
     # echo "📤 Updating project status to RUNNING..."
     # curl -X POST "$BACKEND_URL/api/projects/$PROJECT_ID/status" \
     #   -H "Content-Type: application/json" \
     #   -d "{\"status\": \"RUNNING\", \"publicUrl\": \"$PUBLIC_URL\"}" || true
-    
     # Keep container running
     echo "🔄 Container is ready. Keeping it running..."
     tail -f /dev/null
 else
     echo "❌ Failed to start server"
     exit 1
-fi 
+fi
