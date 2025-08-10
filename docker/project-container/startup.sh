@@ -18,7 +18,7 @@ AWS_REGION=${AWS_REGION}
 # 1. Create a new GitHub repo using the API
 GITHUB_TOKEN=${GITHUB_TOKEN}
 REPO_NAME="project-$PROJECT_ID"
-ORG="pretty-developer"
+ORG=${ORG:-"pretty-developer"}
 API_URL="https://api.github.com/orgs/$ORG/repos"
 
 echo "Project ID: $PROJECT_ID"
