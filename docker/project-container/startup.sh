@@ -15,6 +15,12 @@ PORT=${PORT:-3000}
 BACKEND_URL=${BACKEND_URL}
 AWS_REGION=${AWS_REGION}
 
+# 1. Create a new GitHub repo using the API
+GITHUB_TOKEN=${GITHUB_TOKEN}
+REPO_NAME="project-$PROJECT_ID"
+ORG="pretty-developer"
+API_URL="https://api.github.com/orgs/$ORG/repos"
+
 echo "Project ID: $PROJECT_ID"
 echo "Template S3: s3://$TEMPLATE_S3_BUCKET/$TEMPLATE_S3_KEY"
 echo "CLI Tool S3: s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY"
@@ -90,6 +96,30 @@ if grep -iq "error" "$LOG_FILE"; then
 else
     echo "✅ No errors found in logs. Skipping auto-fix."
 fi
+
+# Create repo
+echo "🌐 Creating GitHub repository..."
+REPO_RESPONSE=$(curl -s -H "Authorization: token $GITHUB_TOKEN" -d "{\"name\":\"$REPO_NAME\"}" $API_URL)
+CLONE_URL=$(echo $REPO_RESPONSE | grep -oP '"clone_url":\s*"\K[^"]+')
+if [ -z "$CLONE_URL" ]; then
+    echo "❌ Failed to create GitHub repository. Response: $REPO_RESPONSE"
+    exit 1
+fi
+echo "✅ Created GitHub repository: $REPO_NAME"
+
+# 2. Initialize Git in the project directory
+git init
+git config user.name "Pretty AI Bot"
+git config user.email "bot@prety.dev"
+
+# 3. Add remote origin
+git remote add origin $CLONE_URL
+
+# 4. Commit and push
+git add .
+git commit -m "Initial commit from Pretty AI platform"
+git branch -M main
+git push -u origin main
 
 # Serve static files from the build output (e.g., dist or build directory)
 echo "🌐 Serving static files..."
