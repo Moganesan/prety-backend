@@ -91,17 +91,20 @@ else
     echo "✅ No errors found in logs. Skipping auto-fix."
 fi
 
-# Start the development server
-echo "🌐 Starting development server..."
-npm run dev -- --host 0.0.0.0 --port $PORT &
+# Serve static files from the build output (e.g., dist or build directory)
+echo "🌐 Serving static files..."
+# Install a static file server if not present (e.g., serve)
+npm install -g serve
+# Serve the build output directory (adjust 'dist' to your actual build output folder if needed)
+serve -s dist -l $PORT &
 
 # Wait for the server to start
-echo "⏳ Waiting for server to start..."
-sleep 15
+echo "⏳ Waiting for static server to start..."
+sleep 5
 
 # Check if server is running
 if curl -f http://localhost:$PORT > /dev/null 2>&1; then
-    echo "✅ Server is running on port $PORT"
+    echo "✅ Static server is running on port $PORT"
     # Get the public IP (if available)
     PUBLIC_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || echo "")
     if [ -n "$PUBLIC_IP" ]; then
@@ -119,6 +122,6 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     echo "🔄 Container is ready. Keeping it running..."
     tail -f /dev/null
 else
-    echo "❌ Failed to start server"
+    echo "❌ Failed to start static server"
     exit 1
 fi
