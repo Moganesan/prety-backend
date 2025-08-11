@@ -53,6 +53,7 @@ model Project {
   
   // ECS Container fields
   taskArn          String? // ECS task ARN
+  serviceName      String? // ECS service name
   clusterName      String? // ECS cluster name
   deploymentStatus String? // 'INITIALIZING', 'PENDING', 'RUNNING', 'STOPPED', 'FAILED', 'MODIFYING'
   publicUrl        String? // Public URL of deployed website

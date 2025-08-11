@@ -28,7 +28,9 @@ export default () => ({
   anthropic: {
     apiKey: process.env.ANTHROPIC_API_KEY,
   },
-  githubToken: process.env.GITHUB_TOKEN,
+  github: {
+    token: process.env.GITHUB_TOKEN,
+  },
   githubOrg: process.env.GITHUB_ORG || 'pretty-developer',
   githubApiUrl: process.env.GITHUB_API_URL || 'https://api.github.com',
   aws: {
@@ -40,6 +42,17 @@ export default () => ({
     ecsTaskDefinitionArn: process.env.AWS_ECS_TASK_DEFINITION_ARN,
     subnetId: process.env.AWS_SUBNET_ID,
     securityGroupId: process.env.AWS_SECURITY_GROUP_ID,
+    // New configurations for optimized approach
+    vpcId: process.env.AWS_VPC_ID,
+    albArn: process.env.AWS_ALB_ARN,
+    listenerArn: process.env.AWS_LISTENER_ARN,
+    hostedZoneId: process.env.AWS_HOSTED_ZONE_ID,
+    domainName: process.env.AWS_DOMAIN_NAME || 'prettyai.dev',
+    albDomainName: process.env.AWS_ALB_DOMAIN_NAME,
+    // Feature flag to enable optimized approach
+    useOptimizedApproach: process.env.AWS_USE_OPTIMIZED_APPROACH === 'true',
+    // Backend URL for project updates
+    backendUrl: process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3001}`,
   },
   cliTool: {
     s3Bucket: process.env.CLI_TOOL_S3_BUCKET,

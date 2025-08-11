@@ -10,7 +10,7 @@ export class ProjectsService {
   constructor(
     private prisma: PrismaService,
     private ecsService: ECSService,
-  ) {}
+  ) { }
 
   async createProject(userId: string, data: CreateProjectInput): Promise<CreateProjectResult> {
     // 1. Create project record in database
@@ -26,15 +26,19 @@ export class ProjectsService {
       },
     });
 
-    // 2. Use ECS service to create container
-    const containerResult = await this.ecsService.createContainer({
+    // 2. Generate subdomain for the project
+    const subdomain = `project-${project.id}.prettyai.dev`;
+
+    // 3. Use ECS hybrid approach: Task for setup, Service for hosting
+    const containerResult = await this.ecsService.createContainerHybrid({
       projectId: project.id,
-      userId,
-      templateName: project.template || 'vite-react-ts',
+      userId: project.userId,
+      templateName: project.template,
       prompt: project.prompt,
+      port: 3000,
     });
 
-    // 3. Update project with container info
+    // 4. Update project with container info
     await this.prisma.project.update({
       where: { id: project.id },
       data: {
@@ -45,7 +49,7 @@ export class ProjectsService {
       },
     });
 
-    // 4. Return result with project and container info
+    // 5. Return result with project and container info
     return {
       project: {
         ...project,
@@ -70,30 +74,53 @@ export class ProjectsService {
       throw new Error('Project not found or access denied');
     }
 
-    // 2. Use ECS service to modify project
-    const containerResult = await this.ecsService.modifyProject(projectId, data.modificationPrompt);
-
-    // 3. Update project status
+    // 2. Update project status to modifying
     await this.prisma.project.update({
       where: { id: projectId },
-      data: {
-        deploymentStatus: containerResult.status,
-        publicUrl: containerResult.publicUrl,
-      },
+      data: { deploymentStatus: 'MODIFYING' },
     });
 
-    // 4. Return result with updated project and container info
-    return {
-      project: {
-        ...project,
-        deploymentStatus: containerResult.status,
-        publicUrl: containerResult.publicUrl,
-      },
-      taskArn: containerResult.taskArn,
-      clusterName: containerResult.clusterName,
-      status: containerResult.status,
-      publicUrl: containerResult.publicUrl,
-    };
+    try {
+      // 3. Use optimized ephemeral build for modifications
+      const buildConfig = {
+        projectId,
+        userId,
+        templateName: project.template,
+        prompt: data.modificationPrompt,
+        port: 3000,
+      };
+
+      // Run ephemeral build task (optimized with Fargate Spot)
+      const buildResult = await this.ecsService.runEphemeralBuild(buildConfig);
+
+      // 4. Update project status to building
+      await this.prisma.project.update({
+        where: { id: projectId },
+        data: {
+          deploymentStatus: 'BUILDING',
+          updatedAt: new Date(),
+        },
+      });
+
+      // 5. Return result with build info
+      return {
+        project: {
+          ...project,
+          deploymentStatus: 'BUILDING',
+        },
+        taskArn: buildResult.taskArn,
+        clusterName: buildResult.clusterName,
+        status: buildResult.status,
+        publicUrl: project.publicUrl, // Keep existing URL during build
+      };
+    } catch (error) {
+      // 6. Update project status to failed if build fails
+      await this.prisma.project.update({
+        where: { id: projectId },
+        data: { deploymentStatus: 'FAILED' },
+      });
+      throw error;
+    }
   }
 
   async getProject(userId: string, projectId: string): Promise<Project | null> {

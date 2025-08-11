@@ -16,6 +16,9 @@ export class ECSContainerResult {
 
   @Field({ nullable: true })
   logs?: string;
+
+  @Field({ nullable: true })
+  serviceName?: string;
 }
 
 @ObjectType()
