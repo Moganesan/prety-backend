@@ -26,11 +26,8 @@ export class ProjectsService {
       },
     });
 
-    // 2. Generate subdomain for the project
-    const subdomain = `project-${project.id}.prettyai.dev`;
-
-    // 3. Use ECS hybrid approach: Task for setup, Service for hosting
-    const containerResult = await this.ecsService.createContainerHybrid({
+    // 2. Create container with Route 53 domain assignment
+    const containerResult = await this.ecsService.createContainer({
       projectId: project.id,
       userId: project.userId,
       templateName: project.template,
@@ -38,7 +35,7 @@ export class ProjectsService {
       port: 3000,
     });
 
-    // 4. Update project with container info
+    // 3. Update project with container info
     await this.prisma.project.update({
       where: { id: project.id },
       data: {
@@ -49,7 +46,7 @@ export class ProjectsService {
       },
     });
 
-    // 5. Return result with project and container info
+    // 4. Return result with project and container info
     return {
       project: {
         ...project,
@@ -81,40 +78,32 @@ export class ProjectsService {
     });
 
     try {
-      // 3. Use optimized ephemeral build for modifications
-      const buildConfig = {
-        projectId,
-        userId,
-        templateName: project.template,
-        prompt: data.modificationPrompt,
-        port: 3000,
-      };
+      // 3. Modify the project using the existing container
+      const containerResult = await this.ecsService.modifyProject(projectId, data.modificationPrompt);
 
-      // Run ephemeral build task (optimized with Fargate Spot)
-      const buildResult = await this.ecsService.runEphemeralBuild(buildConfig);
-
-      // 4. Update project status to building
+      // 4. Update project status to running
       await this.prisma.project.update({
         where: { id: projectId },
         data: {
-          deploymentStatus: 'BUILDING',
+          deploymentStatus: 'RUNNING',
           updatedAt: new Date(),
         },
       });
 
-      // 5. Return result with build info
       return {
         project: {
           ...project,
-          deploymentStatus: 'BUILDING',
+          taskArn: containerResult.taskArn,
+          clusterName: containerResult.clusterName,
+          publicUrl: containerResult.publicUrl,
         },
-        taskArn: buildResult.taskArn,
-        clusterName: buildResult.clusterName,
-        status: buildResult.status,
-        publicUrl: project.publicUrl, // Keep existing URL during build
+        taskArn: containerResult.taskArn,
+        clusterName: containerResult.clusterName,
+        status: containerResult.status,
+        publicUrl: containerResult.publicUrl,
       };
     } catch (error) {
-      // 6. Update project status to failed if build fails
+      // 5. Update project status to failed if modification fails
       await this.prisma.project.update({
         where: { id: projectId },
         data: { deploymentStatus: 'FAILED' },
@@ -137,30 +126,45 @@ export class ProjectsService {
   }
 
   async deleteProject(userId: string, projectId: string): Promise<boolean> {
-    // 1. Verify project ownership
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, userId },
-    });
+    try {
+      // 1. Verify project ownership
+      const project = await this.prisma.project.findFirst({
+        where: { id: projectId, userId },
+      });
 
-    if (!project) {
-      throw new Error('Project not found or access denied');
-    }
-
-    // 2. Stop container if running
-    if (project.taskArn) {
-      try {
-        await this.ecsService.stopContainer(projectId);
-      } catch (error) {
-        console.error('Error stopping container:', error);
+      if (!project) {
+        throw new Error('Project not found or access denied');
       }
+
+      // 2. Stop the container if running
+      if (project.taskArn) {
+        try {
+          await this.ecsService.stopContainer(projectId);
+        } catch (error) {
+          console.error('Error stopping container:', error);
+        }
+      }
+
+      // 3. Delete Route 53 DNS record
+      if (project.publicUrl) {
+        try {
+          const subdomain = `project-${projectId}.prettyai.dev`;
+          await this.ecsService.deleteDNSRecord(subdomain);
+        } catch (error) {
+          console.error('Error deleting DNS record:', error);
+        }
+      }
+
+      // 4. Delete project from database
+      await this.prisma.project.delete({
+        where: { id: projectId },
+      });
+
+      return true;
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      return false;
     }
-
-    // 3. Delete project from database
-    await this.prisma.project.delete({
-      where: { id: projectId },
-    });
-
-    return true;
   }
 
   async getProjectStatus(userId: string, projectId: string) {
@@ -173,8 +177,16 @@ export class ProjectsService {
       throw new Error('Project not found or access denied');
     }
 
-    // 2. Get container status from ECS service
-    return this.ecsService.getContainerStatus(projectId);
+    // 2. Get container status
+    const containerStatus = await this.ecsService.getContainerStatus(projectId);
+
+    return {
+      projectId,
+      deploymentStatus: project.deploymentStatus,
+      containerStatus: containerStatus?.status || 'UNKNOWN',
+      publicUrl: project.publicUrl,
+      lastUpdated: containerStatus?.lastUpdated || project.updatedAt,
+    };
   }
 
   async restartProject(userId: string, projectId: string) {
@@ -187,19 +199,33 @@ export class ProjectsService {
       throw new Error('Project not found or access denied');
     }
 
-    // 2. Use ECS service to restart container
+    // 2. Restart the container
     const containerResult = await this.ecsService.restartContainer(projectId);
 
-    // 3. Update project status
+    // 3. Update project with new container info
     await this.prisma.project.update({
       where: { id: projectId },
       data: {
+        taskArn: containerResult.taskArn,
+        clusterName: containerResult.clusterName,
         deploymentStatus: containerResult.status,
         publicUrl: containerResult.publicUrl,
+        updatedAt: new Date(),
       },
     });
 
-    return containerResult;
+    return {
+      project: {
+        ...project,
+        taskArn: containerResult.taskArn,
+        clusterName: containerResult.clusterName,
+        publicUrl: containerResult.publicUrl,
+      },
+      taskArn: containerResult.taskArn,
+      clusterName: containerResult.clusterName,
+      status: containerResult.status,
+      publicUrl: containerResult.publicUrl,
+    };
   }
 
   async getModificationHistory(userId: string, projectId: string) {
@@ -212,7 +238,7 @@ export class ProjectsService {
       throw new Error('Project not found or access denied');
     }
 
-    // 2. Get modification history from ECS service
+    // 2. Get modification history
     return this.ecsService.getModificationHistory(projectId);
   }
 }

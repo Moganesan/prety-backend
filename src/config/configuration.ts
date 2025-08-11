@@ -42,15 +42,9 @@ export default () => ({
     ecsTaskDefinitionArn: process.env.AWS_ECS_TASK_DEFINITION_ARN,
     subnetId: process.env.AWS_SUBNET_ID,
     securityGroupId: process.env.AWS_SECURITY_GROUP_ID,
-    // New configurations for optimized approach
-    vpcId: process.env.AWS_VPC_ID,
-    albArn: process.env.AWS_ALB_ARN,
-    listenerArn: process.env.AWS_LISTENER_ARN,
+    // Route 53 configuration for domain assignment
     hostedZoneId: process.env.AWS_HOSTED_ZONE_ID,
     domainName: process.env.AWS_DOMAIN_NAME || 'prettyai.dev',
-    albDomainName: process.env.AWS_ALB_DOMAIN_NAME,
-    // Feature flag to enable optimized approach
-    useOptimizedApproach: process.env.AWS_USE_OPTIMIZED_APPROACH === 'true',
     // Backend URL for project updates
     backendUrl: process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3001}`,
   },
