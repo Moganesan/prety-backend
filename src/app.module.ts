@@ -22,34 +22,70 @@ import { ProjectsModule } from './projects/projects.module';
       load: [configuration],
       envFilePath: ['.env.local', '.env'],
       validationSchema: Joi.object({
+        // Server Configuration
         NODE_ENV: Joi.string()
           .valid('development', 'production', 'test')
           .default('development'),
         PORT: Joi.number().default(3001),
+        DOMAIN: Joi.string().required(),
+
+        // Database
         DATABASE_URL: Joi.string().required(),
+
+        // Frontend
+        FRONTEND_URL: Joi.string().required(),
+
+        // Google OAuth
         GOOGLE_CLIENT_ID: Joi.string().required(),
         GOOGLE_CLIENT_SECRET: Joi.string().required(),
         GOOGLE_CALLBACK_URL: Joi.string().required(),
+
+        // Security
         COOKIE_SECRET: Joi.string().required(),
-        FRONTEND_URL: Joi.string().required(),
-        DOMAIN: Joi.string().required(),
+
+        // Email Configuration
         MAIL_HOST: Joi.string().required(),
         MAIL_PORT: Joi.number().default(587),
         MAIL_USER: Joi.string().required(),
         MAIL_PASS: Joi.string().required(),
-        // ECS Configuration
+
+        // AI APIs
+        OPENAI_API_KEY: Joi.string().optional(),
+        ANTHROPIC_API_KEY: Joi.string().optional(),
+
+        // GitHub Configuration
+        GITHUB_TOKEN: Joi.string().optional(),
+        GITHUB_ORG: Joi.string().default('pretty-developer'),
+        GITHUB_API_URL: Joi.string().default('https://api.github.com'),
+
+        // AWS Configuration
         AWS_REGION: Joi.string().default('us-east-1'),
-        AWS_ACCESS_KEY_ID: Joi.string(),
-        AWS_SECRET_ACCESS_KEY: Joi.string(),
-        AWS_ECS_CLUSTER_NAME: Joi.string(),
-        AWS_ECS_TASK_DEFINITION_ARN: Joi.string(),
-        AWS_SUBNET_ID: Joi.string(),
-        AWS_SECURITY_GROUP_ID: Joi.string(),
-        BACKEND_URL: Joi.string(),
-        CLI_TOOL_S3_BUCKET: Joi.string(),
-        CLI_TOOL_S3_KEY: Joi.string(),
-        TEMPLATE_S3_BUCKET: Joi.string(),
-        TEMPLATE_S3_KEY: Joi.string(),
+        AWS_ACCESS_KEY_ID: Joi.string().required(),
+        AWS_SECRET_ACCESS_KEY: Joi.string().required(),
+        AWS_S3_BUCKET: Joi.string().required(),
+
+        // ECS Configuration
+        AWS_ECS_CLUSTER_NAME: Joi.string().required(),
+        AWS_ECS_TASK_DEFINITION_ARN: Joi.string().required(),
+
+        // Network Configuration
+        AWS_SUBNET_ID: Joi.string().required(),
+        AWS_SECURITY_GROUP_ID: Joi.string().required(),
+
+        // Route 53 Configuration
+        AWS_HOSTED_ZONE_ID: Joi.string().required(),
+        AWS_DOMAIN_NAME: Joi.string().default('prettyai.dev'),
+
+        // Backend URL
+        BACKEND_URL: Joi.string().optional(),
+
+        // CLI Tool S3 Configuration
+        CLI_TOOL_S3_BUCKET: Joi.string().required(),
+        CLI_TOOL_S3_KEY: Joi.string().required(),
+
+        // Template S3 Configuration
+        TEMPLATE_S3_BUCKET: Joi.string().required(),
+        TEMPLATE_S3_KEY: Joi.string().required(),
       }),
     }),
     MailerModule.forRootAsync({
@@ -88,4 +124,4 @@ import { ProjectsModule } from './projects/projects.module';
   controllers: [AppController],
   providers: [AppService, AppResolver],
 })
-export class AppModule {}
+export class AppModule { }
