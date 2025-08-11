@@ -149,64 +149,16 @@ sleep 5
 if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     echo "✅ Static server is running on port $PORT"
     
-    # Try multiple methods to get public IP
-    PUBLIC_IP=""
+    # With the new optimized approach, the public URL is managed by the backend
+    # and accessed via ALB + subdomain (project-{id}.prettyai.dev)
+    echo "🌍 Project accessible via: project-$PROJECT_ID.prettyai.dev"
+    echo "🔒 Container running in private subnet (no direct public access)"
+    echo "🌐 Traffic routed through Application Load Balancer"
     
-    # Method 1: AWS EC2 metadata (if running on EC2)
-    if [ -z "$PUBLIC_IP" ]; then
-        echo "🔍 Trying AWS EC2 metadata..."
-        PUBLIC_IP=$(curl -s --connect-timeout 2 http://169.254.169.254/latest/meta-data/public-ipv4 2>/dev/null || echo "")
-        if [ -n "$PUBLIC_IP" ]; then
-            echo "✅ Got IP from AWS metadata: $PUBLIC_IP"
-        fi
-    fi
+    # Log container readiness for ECS service health checks
+    echo "✅ Container is ready and healthy"
+    echo "📊 ECS Service will handle health checks and routing"
     
-    # Method 2: ECS Task Metadata (for Fargate)
-    if [ -z "$PUBLIC_IP" ]; then
-        echo "🔍 Trying ECS Task Metadata (Fargate)..."
-        # Get task ARN from ECS metadata
-        TASK_ARN=$(curl -s --connect-timeout 2 http://169.254.170.2/v2/metadata 2>/dev/null | grep -o '"TaskARN":"[^"]*"' | sed 's/.*"TaskARN":"\([^"]*\)".*/\1/' || echo "")
-        if [ -n "$TASK_ARN" ]; then
-            echo "✅ Got Task ARN: $TASK_ARN"
-            # Note: Fargate doesn't expose public IP directly, but we can log the task info
-        fi
-    fi
-    
-    # Method 3: External IP service (fallback for Fargate)
-    if [ -z "$PUBLIC_IP" ]; then
-        echo "🔍 Trying external IP service..."
-        PUBLIC_IP=$(curl -s --connect-timeout 5 https://ipinfo.io/ip 2>/dev/null || echo "")
-        if [ -n "$PUBLIC_IP" ]; then
-            echo "✅ Got IP from external service: $PUBLIC_IP"
-        fi
-    fi
-    
-    # Method 4: Alternative external service
-    if [ -z "$PUBLIC_IP" ]; then
-        echo "🔍 Trying alternative IP service..."
-        PUBLIC_IP=$(curl -s --connect-timeout 5 https://ifconfig.me 2>/dev/null || echo "")
-        if [ -n "$PUBLIC_IP" ]; then
-            echo "✅ Got IP from alternative service: $PUBLIC_IP"
-        fi
-    fi
-    
-    if [ -n "$PUBLIC_IP" ]; then
-        PUBLIC_URL="http://$PUBLIC_IP:$PORT"
-        echo "🌍 Public URL: $PUBLIC_URL"
-        
-        # Add public IP as a tag for ECS service to retrieve
-        echo "🏷️  Adding public IP tag for ECS service..."
-        # Note: This will be visible in the container logs for debugging
-        echo "ECS_PUBLIC_IP_TAG=$PUBLIC_IP"
-    else
-        echo "⚠️  Could not determine public IP from any source"
-        echo "💡 You may need to access the service via port forwarding or container networking"
-    fi
-    # Update project status in backend - CONTAINER IS NOW RUNNING
-    # echo "📤 Updating project status to RUNNING..."
-    # curl -X POST "$BACKEND_URL/api/projects/$PROJECT_ID/status" \
-    #   -H "Content-Type: application/json" \
-    #   -d "{\"status\": \"RUNNING\", \"publicUrl\": \"$PUBLIC_URL\"}" || true
     # Keep container running
     echo "🔄 Container is ready. Keeping it running..."
     tail -f /dev/null
