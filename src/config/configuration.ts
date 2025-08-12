@@ -31,6 +31,9 @@ export default () => ({
   github: {
     token: process.env.GITHUB_TOKEN,
   },
+  backend: {
+    url: process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3001}`,
+  },
   githubOrg: process.env.GITHUB_ORG || 'pretty-developer',
   githubApiUrl: process.env.GITHUB_API_URL || 'https://api.github.com',
   aws: {

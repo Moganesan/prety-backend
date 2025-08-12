@@ -1,5 +1,4 @@
-# Use Node.js 18 Alpine for smaller image size
-FROM node:18-alpine
+FROM node:20-alpine
 
 # Install necessary packages
 RUN apk add --no-cache \
@@ -11,7 +10,11 @@ RUN apk add --no-cache \
     g++ \
     aws-cli \
     unzip \
-    procps
+    procps \
+    jq \
+    nginx \
+    net-tools \
+    iproute2
 
 # Set working directory
 WORKDIR /app
@@ -28,6 +31,13 @@ ENV NODE_OPTIONS="--max-old-space-size=2048"
 ENV NPM_CONFIG_CACHE="/app/.npm-cache"
 ENV NPM_CONFIG_TMP="/tmp"
 
+# Create nginx configuration directories
+RUN mkdir -p /etc/nginx/http.d /var/log/nginx
+
+# Copy nginx configuration files
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY nginx-default.conf /etc/nginx/http.d/default.conf
+
 # Copy startup script first
 COPY startup.sh /app/
 
@@ -37,11 +47,14 @@ RUN chmod +x /app/startup.sh
 # Change ownership of the app directory to prettyai user
 RUN chown -R prettyai:prettyai /app
 
-# Switch to non-root user
-USER prettyai
+# Ensure nginx directories have proper permissions for root user
+RUN chown -R root:root /etc/nginx /var/log/nginx
 
-# Expose port
-EXPOSE 3000
+# Keep root user for nginx operations
+# USER prettyai
+
+# Expose ports
+EXPOSE 3000 80 443
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
