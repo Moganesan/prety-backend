@@ -10,7 +10,8 @@ RUN apk add --no-cache \
     make \
     g++ \
     aws-cli \
-    unzip
+    unzip \
+    procps
 
 # Set working directory
 WORKDIR /app
@@ -20,7 +21,12 @@ RUN addgroup -g 1001 -S prettyai
 RUN adduser -S prettyai -u 1001
 
 # Create directories for projects and templates
-RUN mkdir -p /app/projects /app/templates
+RUN mkdir -p /app/projects /app/templates /app/.npm-cache
+
+# Set memory optimization environment variables
+ENV NODE_OPTIONS="--max-old-space-size=2048"
+ENV NPM_CONFIG_CACHE="/app/.npm-cache"
+ENV NPM_CONFIG_TMP="/tmp"
 
 # Copy startup script first
 COPY startup.sh /app/
