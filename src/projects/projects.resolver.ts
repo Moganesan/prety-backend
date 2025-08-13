@@ -6,13 +6,14 @@ import { UserContext } from '../auth/types/user-context.type';
 import { ProjectsService } from './projects.service';
 import { CreateProjectInput } from './dto/create-project.input';
 import { ModifyProjectInput } from './dto/modify-project.input';
+import { UpdateProjectInput } from './dto/update-project.input';
 import { CreateProjectResult, ModifyProjectResult, Project } from './entities/project.entity';
 import { ContainerStatus } from '../ecs/entities/ecs-container.entity';
 import { ProjectModification } from '../ecs/entities/project-modification.entity';
 
 @Resolver(() => Project)
 export class ProjectsResolver {
-  constructor(private readonly projectsService: ProjectsService) {}
+  constructor(private readonly projectsService: ProjectsService) { }
 
   @Mutation(() => CreateProjectResult)
   @UseGuards(AuthGuard)
@@ -31,6 +32,16 @@ export class ProjectsResolver {
     @CurrentUser() user: UserContext,
   ): Promise<ModifyProjectResult> {
     return this.projectsService.modifyProject(user.id, projectId, data);
+  }
+
+  @Mutation(() => Project)
+  @UseGuards(AuthGuard)
+  async updateProject(
+    @Args('projectId') projectId: string,
+    @Args('data') data: UpdateProjectInput,
+    @CurrentUser() user: UserContext,
+  ): Promise<Project> {
+    return this.projectsService.updateProject(user.id, projectId, data);
   }
 
   @Query(() => Project, { nullable: true })

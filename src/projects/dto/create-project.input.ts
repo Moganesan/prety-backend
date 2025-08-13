@@ -3,10 +3,10 @@ import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
 
 @InputType()
 export class CreateProjectInput {
-  @Field()
+  @Field({ nullable: true })
   @IsString()
-  @IsNotEmpty()
-  name: string;
+  @IsOptional()
+  name?: string;
 
   @Field()
   @IsString()

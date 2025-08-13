@@ -33,7 +33,7 @@ model User {
 
 model Project {
   id               String         @id @default(cuid())
-  name             String
+  name             String? // Made optional - can be set later
   description      String?
   userId           String
   user             User     @relation(fields: [userId], references: [id])

@@ -39,7 +39,7 @@ type Template {
 type Project {
   id: String!
   userId: String!
-  name: String!
+  name: String
   description: String
   prompt: String!
   template: String
@@ -118,6 +118,7 @@ type Mutation {
   removeUser(id: String!): User!
   createProject(data: CreateProjectInput!): CreateProjectResult!
   modifyProject(projectId: String!, data: ModifyProjectInput!): ModifyProjectResult!
+  updateProject(projectId: String!, data: UpdateProjectInput!): Project!
   deleteProject(projectId: String!): Boolean!
   restartProject(projectId: String!): ContainerStatus!
 }
@@ -150,11 +151,17 @@ input UpdateUserInput {
 }
 
 input CreateProjectInput {
-  name: String!
+  name: String
   prompt: String!
   template: String
 }
 
 input ModifyProjectInput {
   modificationPrompt: String!
+}
+
+input UpdateProjectInput {
+  name: String
+  description: String
+  isPublic: Boolean
 }

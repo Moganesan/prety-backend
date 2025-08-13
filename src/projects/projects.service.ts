@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ECSService } from '../ecs/ecs.service';
 import { CreateProjectInput } from './dto/create-project.input';
 import { ModifyProjectInput } from './dto/modify-project.input';
+import { UpdateProjectInput } from './dto/update-project.input';
 import { CreateProjectResult, ModifyProjectResult, Project } from './entities/project.entity';
 import { ProjectStatus } from '@prisma/client';
 
@@ -18,7 +19,7 @@ export class ProjectsService {
     const project = await this.prisma.project.create({
       data: {
         userId,
-        name: data.name,
+        name: data.name || null, // Allow null name - can be set later
         prompt: data.prompt,
         template: data.template || 'vite-react-ts', // Default template
         deploymentStatus: ProjectStatus.INITIALIZING,
@@ -117,6 +118,30 @@ export class ProjectsService {
     return this.prisma.project.findFirst({
       where: { id: projectId, userId },
     });
+  }
+
+  async updateProject(userId: string, projectId: string, data: UpdateProjectInput): Promise<Project> {
+    // 1. Verify project ownership
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, userId },
+    });
+
+    if (!project) {
+      throw new Error('Project not found or access denied');
+    }
+
+    // 2. Update project metadata
+    const updatedProject = await this.prisma.project.update({
+      where: { id: projectId },
+      data: {
+        name: data.name !== undefined ? data.name : project.name,
+        description: data.description !== undefined ? data.description : project.description,
+        isPublic: data.isPublic !== undefined ? data.isPublic : project.isPublic,
+        updatedAt: new Date(),
+      },
+    });
+
+    return updatedProject;
   }
 
   async getUserProjects(userId: string): Promise<Project[]> {
