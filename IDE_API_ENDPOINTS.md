@@ -2,7 +2,7 @@
 
 ## Overview
 
-The IDE functionality is now implemented using **REST API endpoints** instead of WebSocket connections for better cost efficiency and scalability.
+The IDE functionality is implemented using **REST API endpoints** for cost efficiency and scalability. Each container is dedicated to a single project, so the API endpoints are simplified without project ID parameters.
 
 ## Cost Benefits
 
@@ -34,7 +34,7 @@ Get the current status of a project container.
 #### List Files
 
 ```
-GET /api/ide/files/:projectId?directory=path/to/dir
+GET /api/ide/files?directory=path/to/dir
 ```
 
 List files and directories in the specified path.
@@ -42,7 +42,7 @@ List files and directories in the specified path.
 #### Read File
 
 ```
-GET /api/ide/files/:projectId/read?filePath=path/to/file
+GET /api/ide/files/read?filePath=path/to/file
 ```
 
 Read the content of a specific file.
@@ -50,7 +50,7 @@ Read the content of a specific file.
 #### Write File
 
 ```
-POST /api/ide/files/:projectId/write
+POST /api/ide/files/write
 Content-Type: application/json
 
 {
@@ -64,7 +64,7 @@ Write content to a file.
 #### Create File/Directory
 
 ```
-POST /api/ide/files/:projectId/create
+POST /api/ide/files/create
 Content-Type: application/json
 
 {
@@ -78,7 +78,7 @@ Create a new file or directory.
 #### Delete File
 
 ```
-DELETE /api/ide/files/:projectId/delete?filePath=path/to/file
+DELETE /api/ide/files/delete?filePath=path/to/file
 ```
 
 Delete a file.
@@ -88,7 +88,7 @@ Delete a file.
 #### Run Command
 
 ```
-POST /api/ide/command/:projectId/run
+POST /api/ide/command/run
 Content-Type: application/json
 
 {
@@ -104,7 +104,7 @@ Execute a command in the project container.
 #### Build Project
 
 ```
-POST /api/ide/project/:projectId/build
+POST /api/ide/project/build
 ```
 
 Build the project using `npm run build`.
@@ -112,15 +112,15 @@ Build the project using `npm run build`.
 #### Start Dev Server
 
 ```
-POST /api/ide/project/:projectId/dev-server/start
+POST /api/ide/project/dev-server/start
 ```
 
-Start the development server.
+Start the development server with hot reload enabled.
 
 #### Stop Dev Server
 
 ```
-POST /api/ide/project/:projectId/dev-server/stop
+POST /api/ide/project/dev-server/stop
 ```
 
 Stop the development server.
@@ -128,10 +128,26 @@ Stop the development server.
 #### Get Project Info
 
 ```
-GET /api/ide/project/:projectId/info
+GET /api/ide/project/info
 ```
 
 Get project information and status.
+
+#### Get Dev Server Status
+
+```
+GET /dev-server/status
+```
+
+Check if the development server is running and accessible.
+
+#### Get Project URLs
+
+```
+GET /api/ide/project/:projectId/urls
+```
+
+Get the URLs for production, development, and API access.
 
 ## Response Format
 
@@ -161,17 +177,15 @@ Or for errors:
 
 ```javascript
 // List files in project
-const response = await fetch('/api/ide/files/project-123?directory=src');
+const response = await fetch('/api/ide/files?directory=src');
 const files = await response.json();
 
 // Read a file
-const fileResponse = await fetch(
-  '/api/ide/files/project-123/read?filePath=src/App.js',
-);
+const fileResponse = await fetch('/api/ide/files/read?filePath=src/App.js');
 const fileContent = await fileResponse.json();
 
 // Write to a file
-await fetch('/api/ide/files/project-123/write', {
+await fetch('/api/ide/files/write', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -181,50 +195,92 @@ await fetch('/api/ide/files/project-123/write', {
 });
 
 // Run a command
-await fetch('/api/ide/command/project-123/run', {
+await fetch('/api/ide/command/run', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
     command: 'npm install react',
   }),
 });
+
+// Check dev server status
+const statusResponse = await fetch('/dev-server/status');
+const status = await statusResponse.json();
 ```
 
 ### cURL
 
 ```bash
 # List files
-curl "http://localhost:3000/api/ide/files/project-123?directory=src"
+curl "http://project-domain.com/api/ide/files?directory=src"
 
 # Read file
-curl "http://localhost:3000/api/ide/files/project-123/read?filePath=src/App.js"
+curl "http://project-domain.com/api/ide/files/read?filePath=src/App.js"
 
 # Write file
-curl -X POST "http://localhost:3000/api/ide/files/project-123/write" \
+curl -X POST "http://project-domain.com/api/ide/files/write" \
   -H "Content-Type: application/json" \
   -d '{"filePath": "src/App.js", "content": "console.log(\"Hello\");"}'
 
 # Run command
-curl -X POST "http://localhost:3000/api/ide/command/project-123/run" \
+curl -X POST "http://project-domain.com/api/ide/command/run" \
   -H "Content-Type: application/json" \
   -d '{"command": "npm install"}'
+
+# Check dev server status
+curl "http://project-domain.com/dev-server/status"
+
+# Build project
+curl -X POST "http://project-domain.com/api/ide/project/build"
 ```
 
-## Architecture
+## Container Architecture
+
+### Port Configuration
+
+- **Port 80**: Production build (Nginx serves static files) + API reverse proxy
+- **Port 3000**: Development server (Vite with hot reload)
+- **Port 8080**: IDE API server (Express.js) - internal only
+
+### Nginx Reverse Proxy
+
+Nginx automatically proxies all `/api/*` requests to the IDE API server:
+
+```nginx
+location /api/ {
+    proxy_pass http://localhost:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+### Directory Structure
 
 ```
-┌─────────────────┐    HTTP Requests    ┌─────────────────┐
-│   Frontend      │ ──────────────────► │   Backend API   │
-│   (IDE Client)  │                     │   (NestJS)      │
-└─────────────────┘                     └─────────────────┘
-                                                │
-                                                ▼
-                                       ┌─────────────────┐
-                                       │   ECS Container │
-                                       │   (Project)     │
-                                       │   Port 8080     │
-                                       └─────────────────┘
+/app/project/
+├── template/          # Project source code
+│   ├── src/
+│   ├── package.json
+│   └── dist/         # Production build
+└── templates/        # Template storage
 ```
+
+## Hot Reload Features
+
+### Development Mode
+
+- **Hot Reload**: Automatic browser refresh on file changes
+- **File Watching**: Vite monitors file system changes
+- **Instant Updates**: Changes appear immediately in browser
+- **Direct Access**: Development server accessible at `http://project-domain.com:3000`
+
+### Production Mode
+
+- **Static Files**: Nginx serves optimized build from `/dist`
+- **Caching**: Static assets cached for performance
+- **API Proxy**: Nginx proxies `/api/*` requests to IDE API server
 
 ## Benefits
 
@@ -233,6 +289,33 @@ curl -X POST "http://localhost:3000/api/ide/command/project-123/run" \
 3. **Simple**: Standard HTTP requests, no WebSocket complexity
 4. **Reliable**: HTTP retry mechanisms, better error handling
 5. **Compatible**: Works with any HTTP client, no special libraries needed
+6. **Simplified URLs**: No project ID in paths, cleaner API design
+7. **Dedicated Containers**: Each container serves one project exclusively
+
+## Error Handling
+
+### Common Error Responses
+
+```json
+{
+  "success": false,
+  "error": "File not found"
+}
+```
+
+```json
+{
+  "success": false,
+  "error": "Development server not running"
+}
+```
+
+```json
+{
+  "success": false,
+  "error": "Container not accessible"
+}
+```
 
 ## Future Considerations
 
