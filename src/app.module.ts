@@ -14,6 +14,7 @@ import { AuthModule } from './auth/auth.module';
 import { ECSModule } from './ecs/ecs.module';
 import { TemplatesModule } from './templates/templates.module';
 import { ProjectsModule } from './projects/projects.module';
+import { IDEModule } from './ide/ide.module';
 
 @Module({
   imports: [
@@ -120,6 +121,7 @@ import { ProjectsModule } from './projects/projects.module';
     ECSModule,
     TemplatesModule,
     ProjectsModule,
+    IDEModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],
