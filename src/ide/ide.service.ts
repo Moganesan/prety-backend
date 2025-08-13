@@ -80,35 +80,35 @@ export class IDEService {
 
   // REST API Methods
   async listFiles(projectId: string, directory: string = '') {
-    const endpoint = `/api/ide/files/${projectId}?directory=${encodeURIComponent(directory)}`;
+    const endpoint = `/ide/files/${projectId}?directory=${encodeURIComponent(directory)}`;
     return this.makeContainerRequest(projectId, endpoint);
   }
 
   async readFile(projectId: string, filePath: string) {
-    const endpoint = `/api/ide/files/${projectId}/read?filePath=${encodeURIComponent(filePath)}`;
+    const endpoint = `/ide/files/${projectId}/read?filePath=${encodeURIComponent(filePath)}`;
     const result = await this.makeContainerRequest(projectId, endpoint);
     return result.content;
   }
 
   async writeFile(projectId: string, filePath: string, content: string) {
-    const endpoint = `/api/ide/files/${projectId}/write`;
+    const endpoint = `/ide/files/${projectId}/write`;
     const body = { filePath, content };
     return this.makeContainerRequest(projectId, endpoint, 'POST', body);
   }
 
   async createFile(projectId: string, filePath: string, isDirectory: boolean = false) {
-    const endpoint = `/api/ide/files/${projectId}/create`;
+    const endpoint = `/ide/files/${projectId}/create`;
     const body = { filePath, isDirectory };
     return this.makeContainerRequest(projectId, endpoint, 'POST', body);
   }
 
   async deleteFile(projectId: string, filePath: string) {
-    const endpoint = `/api/ide/files/${projectId}/delete?filePath=${encodeURIComponent(filePath)}`;
+    const endpoint = `/ide/files/${projectId}/delete?filePath=${encodeURIComponent(filePath)}`;
     return this.makeContainerRequest(projectId, endpoint, 'DELETE');
   }
 
   async runCommand(projectId: string, command: string, cwd: string = '') {
-    const endpoint = `/api/ide/command/${projectId}/run`;
+    const endpoint = `/ide/command/${projectId}/run`;
     const body = { command, cwd };
     const result = await this.makeContainerRequest(projectId, endpoint, 'POST', body);
     return {
@@ -118,7 +118,7 @@ export class IDEService {
   }
 
   async buildProject(projectId: string) {
-    const endpoint = `/api/ide/project/${projectId}/build`;
+    const endpoint = `/ide/project/${projectId}/build`;
     const result = await this.makeContainerRequest(projectId, endpoint, 'POST');
     return {
       stdout: result.stdout,
@@ -127,17 +127,38 @@ export class IDEService {
   }
 
   async startDevServer(projectId: string) {
-    const endpoint = `/api/ide/project/${projectId}/dev-server/start`;
+    const endpoint = `/ide/project/${projectId}/dev-server/start`;
     return this.makeContainerRequest(projectId, endpoint, 'POST');
   }
 
   async stopDevServer(projectId: string) {
-    const endpoint = `/api/ide/project/${projectId}/dev-server/stop`;
+    const endpoint = `/ide/project/${projectId}/dev-server/stop`;
     return this.makeContainerRequest(projectId, endpoint, 'POST');
   }
 
   async getProjectInfo(projectId: string) {
-    const endpoint = `/api/ide/project/${projectId}/info`;
+    const endpoint = `/ide/project/${projectId}/info`;
     return this.makeContainerRequest(projectId, endpoint);
+  }
+
+  async getProjectUrls(projectId: string) {
+    try {
+      const container = await this.getContainerStatus(projectId);
+      if (!container.publicUrl) {
+        throw new Error('Container not accessible');
+      }
+
+      // Extract base URL (remove port if present)
+      const baseUrl = container.publicUrl.replace(/:\d+$/, '');
+
+      return {
+        production: baseUrl, // Port 80 - production build (nginx serves static files)
+        development: `${baseUrl}:3000`, // Port 3000 - development mode (direct Vite dev server)
+        api: `${baseUrl}:8080` // Port 8080 - IDE API
+      };
+    } catch (error) {
+      this.logger.error(`Failed to get project URLs for ${projectId}:`, error);
+      throw error;
+    }
   }
 }
