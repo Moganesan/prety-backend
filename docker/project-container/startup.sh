@@ -30,7 +30,7 @@ echo "Project ID: $PROJECT_ID"
 echo "Template S3: s3://$TEMPLATE_S3_BUCKET/$TEMPLATE_S3_KEY"
 echo "CLI Tool S3: s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY"
 echo "Prompt: $PROMPT"
-echo "Ports: Dev=$DEV_PORT, Nginx Dev=$NGINX_DEV_PORT, Nginx Prod=$NGINX_PROD_PORT, API=$API_PORT"
+echo "Ports: Dev=$DEV_PORT, Nginx Prod=$NGINX_PROD_PORT, API=$API_PORT"
 
 # Create project directory (container is dedicated to this project)
 PROJECT_DIR="/app/project"
@@ -70,40 +70,19 @@ npm install
 echo "🔨 Building CLI tool..."
 npm run build
 
-
 # No global link; use npx for CLI tool
 
 # Clean up downloaded files
 rm -f /app/cli-tool.zip
 rm -f $PROJECT_DIR/template.zip
 
-
 # Go back to project directory
 cd $PROJECT_DIR/template
 
 # Run the CLI tool with the prompt using npx
-# echo "🤖 Running CLI tool with prompt..."
-# echo "Creating new project with: $PROMPT"
-# npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
-
-# Build the project and capture logs
-echo "🔨 Building project..."
-LOG_FILE="$PROJECT_DIR/startup.log"
-exec > >(tee -a "$LOG_FILE") 2>&1
-
-set +e
-npm run build
-BUILD_EXIT_CODE=$?
-set -e
-
-# If errors are found in the log, extract and send only error lines to the CLI tool
-if grep -iq "error" "$LOG_FILE"; then
-    echo "❌ Error found in logs, sending error lines to pretty CLI for auto-fix..."
-    ERROR_LINES=$(grep -i "error" "$LOG_FILE" | tail -c 10000)
-    npx --prefix /app/cli-tool/pretty-cli pretty run "fix this errors $ERROR_LINES"
-else
-    echo "✅ No errors found in logs. Skipping auto-fix."
-fi
+echo "🤖 Running CLI tool with prompt..."
+echo "Creating new project with: $PROMPT"
+npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
 
 # Create repo
 echo "🌐 Creating GitHub repository..."
@@ -145,34 +124,19 @@ cd $PROJECT_DIR/template && npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-
 DEV_SERVER_PID=$!
 echo "✅ Development server started (PID: $DEV_SERVER_PID)"
 
-# Build the project for production
+# Build the project for production (in background) - with error handling
 echo "🔨 Building project for production..."
-cd $PROJECT_DIR/template && npm run build
-echo "✅ Production build completed - nginx will serve static files from dist folder"
+cd $PROJECT_DIR/template
+set +e  # Don't exit on build errors
+npm run build &
+BUILD_PID=$!
+echo "✅ Production build started (PID: $BUILD_PID)"
+set -e  # Resume normal error handling
 
 # Check if development server is running
 if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
     echo "✅ Development server is running on port $DEV_PORT"
     
-    # Get the public IP address using multiple methods
-    echo "🌐 Getting public IP address..."
-    PUBLIC_IP=""
-    
-    # Method 2: Try external services
-    if [ -z "$PUBLIC_IP" ]; then
-        echo "🔍 Trying external IP services..."
-        PUBLIC_IP=$(curl -s --connect-timeout 5 https://ipinfo.io/ip 2>/dev/null || echo "")
-        if [ -n "$PUBLIC_IP" ]; then
-            echo "✅ Got public IP from ipinfo.io: $PUBLIC_IP"
-        fi
-    fi
-    
-    if [ -z "$PUBLIC_IP" ]; then
-        echo "⚠️ Could not determine public IP address"
-    else
-        echo "🌐 Public IP address: $PUBLIC_IP"
-    fi
-
     # Start nginx as reverse proxy
     echo "🌐 Starting nginx as reverse proxy..."
     nginx
@@ -194,12 +158,31 @@ if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
     if [ -n "$BACKEND_URL" ]; then
         echo "📡 Calling webhook to notify backend..."
         
+        # Get the public IP address
+        echo "🌐 Getting public IP address..."
+        PUBLIC_IP=""
+        
+        # Try external services to get public IP
+        if [ -z "$PUBLIC_IP" ]; then
+            echo "🔍 Trying external IP services..."
+            PUBLIC_IP=$(curl -s --connect-timeout 5 https://ipinfo.io/ip 2>/dev/null || echo "")
+            if [ -n "$PUBLIC_IP" ]; then
+                echo "✅ Got public IP from ipinfo.io: $PUBLIC_IP"
+            fi
+        fi
+        
+        if [ -z "$PUBLIC_IP" ]; then
+            echo "⚠️ Could not determine public IP address"
+        else
+            echo "🌐 Public IP address: $PUBLIC_IP"
+        fi
+        
         # Prepare webhook data
         WEBHOOK_DATA=$(jq -n \
             --arg projectId "$PROJECT_ID" \
             --arg userId "$USER_ID" \
             --arg publicIp "$PUBLIC_IP" \
-            --arg publicUrl "$WEBHOOK_URL" \
+            --arg publicUrl "http://$PUBLIC_IP:80" \
             --arg status "RUNNING" \
             --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             '{
@@ -277,18 +260,11 @@ if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
     set -e
     echo "🔒 Webhook notification completed"
     
-    # With the new optimized approach, the public URL is managed by the backend
-    # and accessed via ALB + subdomain (project-{id}.prettyai.dev)
     echo "🌍 Project URLs:"
     echo "   Production: project-$PROJECT_ID.prettyai.dev"
     echo "   Development: project-$PROJECT_ID.prettyai.dev:$DEV_PORT"
-    echo "   IDE API: project-$PROJECT_ID.prettyai.dev:$API_PORT"
-    echo "🔒 Container running in private subnet (no direct public access)"
-    echo "🌐 Traffic routed through Application Load Balancer"
-    
-    # Log container readiness for ECS service health checks
+    echo "   IDE API: project-$PROJECT_ID.prettyai.dev/api"
     echo "✅ Container is ready and healthy"
-    echo "📊 ECS Service will handle health checks and routing"
     
     # Keep container running
     echo "🔄 Container is ready. Keeping it running..."
