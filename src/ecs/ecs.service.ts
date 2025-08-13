@@ -401,7 +401,7 @@ export class ECSService {
     return {
       taskArn: task.taskArn,
       clusterName: this.clusterName,
-      status: actualStatus as 'PENDING' | 'RUNNING' | 'STOPPED' | 'FAILED',
+      status: actualStatus as ProjectStatus,
       publicUrl: undefined, // You will implement your own approach
     };
   }
