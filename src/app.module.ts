@@ -54,7 +54,7 @@ import { ProjectsModule } from './projects/projects.module';
         ANTHROPIC_API_KEY: Joi.string().optional(),
 
         // GitHub Configuration
-        GITHUB_TOKEN: Joi.string().optional(),
+        GITHUB_TOKEN: Joi.string().required(),
         GITHUB_ORG: Joi.string().default('pretty-developer'),
         GITHUB_API_URL: Joi.string().default('https://api.github.com'),
 
@@ -77,7 +77,7 @@ import { ProjectsModule } from './projects/projects.module';
         AWS_DOMAIN_NAME: Joi.string().default('prettyai.dev'),
 
         // Backend URL
-        BACKEND_URL: Joi.string().optional(),
+        BACKEND_URL: Joi.string().required(),
 
         // CLI Tool S3 Configuration
         CLI_TOOL_S3_BUCKET: Joi.string().required(),
