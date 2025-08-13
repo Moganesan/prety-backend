@@ -16,34 +16,15 @@ export class ECSController {
 
   @Post('container-ready')
   @HttpCode(HttpStatus.OK)
-  async containerReadyWebhook(@Body() webhookData: ContainerReadyWebhookDto): Promise<{ success: boolean; dnsCreated: boolean; sslCreated: boolean; message: string }> {
-    try {
-      const result = await this.ecsService.handleContainerReady(webhookData);
-      
-      // Only return success if DNS record was created successfully
-      if (result.success && result.dnsCreated) {
-        console.log('✅ Webhook processed successfully with DNS record created');
-        return result;
-      } else if (result.success && !result.dnsCreated) {
-        console.log('⚠️ Webhook processed but DNS record creation failed');
-        return {
-          success: false,
-          dnsCreated: false,
-          sslCreated: false,
-          message: 'Project updated but DNS record creation failed - retry required'
-        };
-      } else {
-        console.log('❌ Webhook processing failed');
-        return result;
-      }
-    } catch (error) {
-      console.error('Error handling container ready webhook:', error);
-      return {
-        success: false,
-        dnsCreated: false,
-        sslCreated: false,
-        message: `Webhook processing failed: ${error.message}`
-      };
-    }
+  async containerReadyWebhook(
+    @Body() webhookData: ContainerReadyWebhookDto,
+  ): Promise<{
+    success: boolean;
+    dnsCreated: boolean;
+    sslCreated: boolean;
+    message: string;
+  }> {
+    const result = await this.ecsService.handleContainerReady(webhookData);
+    return result;
   }
 }

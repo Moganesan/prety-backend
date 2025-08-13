@@ -11,7 +11,6 @@ import {
 import {
   Route53Client,
   ChangeResourceRecordSetsCommand,
-  ListResourceRecordSetsCommand,
 } from '@aws-sdk/client-route-53';
 
 import { PrismaService } from '../prisma/prisma.service';
@@ -56,14 +55,13 @@ export class ECSService {
       },
     });
 
-
-
     this.clusterName = this.configService.get('aws.ecsClusterName');
     this.taskDefinitionArn = this.configService.get('aws.ecsTaskDefinitionArn');
     this.subnetId = this.configService.get('aws.subnetId');
     this.securityGroupId = this.configService.get('aws.securityGroupId');
     this.hostedZoneId = this.configService.get('aws.hostedZoneId');
-    this.domainName = this.configService.get('aws.domainName') || 'prettyai.dev';
+    this.domainName =
+      this.configService.get('aws.domainName') || 'prettyai.dev';
   }
 
   /**
@@ -74,11 +72,13 @@ export class ECSService {
   ): Promise<ECSContainerResult> {
     try {
       // 1. Update project status to initializing
-      await this.updateProjectStatus(config.projectId, ProjectStatus.INITIALIZING);
+      await this.updateProjectStatus(
+        config.projectId,
+        ProjectStatus.INITIALIZING,
+      );
 
       // 2. Launch ECS task
       const taskResult = await this.runECSTask(config);
-
 
       // 3. Update project with task information
       const subdomain = `project-${config.projectId}.${this.domainName}`;
@@ -299,7 +299,7 @@ export class ECSService {
       taskDefinition: this.taskDefinitionArn,
       capacityProviderStrategy: [
         { capacityProvider: 'FARGATE_SPOT', weight: 1 }, // Use Spot for cost optimization
-        { capacityProvider: 'FARGATE', weight: 0 }
+        { capacityProvider: 'FARGATE', weight: 0 },
       ],
       networkConfiguration: {
         awsvpcConfiguration: {
@@ -559,7 +559,7 @@ export class ECSService {
     } catch (error) {
       console.error('Error modifying existing container:', error);
       await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
-      throw error; 
+      throw error;
     }
   }
 
@@ -612,7 +612,7 @@ export class ECSService {
       };
     } catch (error) {
       console.error('Error restarting stopped container:', error);
-        await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
+      await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
       throw error;
     }
   }
@@ -730,18 +730,22 @@ export class ECSService {
       const command = new ChangeResourceRecordSetsCommand({
         HostedZoneId: this.hostedZoneId,
         ChangeBatch: {
-          Changes: [{
-            Action: 'DELETE',
-            ResourceRecordSet: {
-              Name: subdomain,
-              Type: 'A',
-              TTL: 300,
-              ResourceRecords: [{
-                Value: '0.0.0.0' // Placeholder for deletion
-              }]
-            }
-          }]
-        }
+          Changes: [
+            {
+              Action: 'DELETE',
+              ResourceRecordSet: {
+                Name: subdomain,
+                Type: 'A',
+                TTL: 300,
+                ResourceRecords: [
+                  {
+                    Value: '0.0.0.0', // Placeholder for deletion
+                  },
+                ],
+              },
+            },
+          ],
+        },
       });
 
       await this.route53Client.send(command);
@@ -757,9 +761,24 @@ export class ECSService {
    */
   private getTierResources(userTier: string) {
     const allocations = {
-      free: { cpu: '256', memory: '512', maxIdleMinutes: 30, spotEnabled: true },
-      pro: { cpu: '512', memory: '1024', maxIdleMinutes: 120, spotEnabled: false },
-      enterprise: { cpu: '1024', memory: '2048', maxIdleMinutes: 480, spotEnabled: false },
+      free: {
+        cpu: '256',
+        memory: '512',
+        maxIdleMinutes: 30,
+        spotEnabled: true,
+      },
+      pro: {
+        cpu: '512',
+        memory: '1024',
+        maxIdleMinutes: 120,
+        spotEnabled: false,
+      },
+      enterprise: {
+        cpu: '1024',
+        memory: '2048',
+        maxIdleMinutes: 480,
+        spotEnabled: false,
+      },
     };
     return allocations[userTier] || allocations.free;
   }
@@ -767,12 +786,17 @@ export class ECSService {
   /**
    * Setup idle monitoring for project
    */
-  async setupIdleMonitoring(projectId: string, userTier: string): Promise<void> {
+  async setupIdleMonitoring(
+    projectId: string,
+    userTier: string,
+  ): Promise<void> {
     const maxIdleMinutes = this.getTierResources(userTier).maxIdleMinutes;
 
     // Schedule idle cleanup using CloudWatch Events
     // This would integrate with your existing monitoring system
-    console.log(`Setting up idle monitoring for project ${projectId} - max idle: ${maxIdleMinutes} minutes`);
+    console.log(
+      `Setting up idle monitoring for project ${projectId} - max idle: ${maxIdleMinutes} minutes`,
+    );
 
     // TODO: Implement CloudWatch Events rule for idle detection
     // This could trigger a Lambda function that calls stopIdleProject()
@@ -804,7 +828,7 @@ export class ECSService {
   async getPublicIpFromTask(taskArn: string): Promise<string | null> {
     try {
       const taskStatus = await this.getTaskStatus(taskArn);
-      
+
       // Try to extract public IP from task metadata
       if (taskStatus.publicUrl) {
         const ipMatch = taskStatus.publicUrl.match(/http:\/\/([^:]+)/);
@@ -812,7 +836,7 @@ export class ECSService {
           return ipMatch[1];
         }
       }
-      
+
       return null;
     } catch (error) {
       console.error('Error getting public IP from task:', error);
@@ -830,7 +854,12 @@ export class ECSService {
     publicUrl?: string | null;
     status: string;
     timestamp: string;
-  }): Promise<{ success: boolean; dnsCreated: boolean; sslCreated: boolean; message: string }> {
+  }): Promise<{
+    success: boolean;
+    dnsCreated: boolean;
+    sslCreated: boolean;
+    message: string;
+  }> {
     try {
       console.log('📡 Received container ready webhook:', webhookData);
 
@@ -860,51 +889,20 @@ export class ECSService {
         data: updateData,
       });
 
-      // Skip DNS record creation for now - will be done manually later
-      let dnsCreated = false;
-      if (webhookData.publicIp) {
-        console.log(`🌐 Public IP available: ${webhookData.publicIp} - DNS record will be created manually later`);
-        // DNS record creation disabled - will be done manually
-      } else {
-        console.log(`⚠️ No public IP available`);
-      }
-
-      console.log(`✅ Updated project ${webhookData.projectId} with status: ${webhookData.status}`);
-      
-      // Log the webhook success for debugging
-      console.log(`📊 Webhook processed successfully for project: ${webhookData.projectId}`);
-      if (webhookData.publicUrl) {
-        console.log(`🌐 Container accessible at: ${webhookData.publicUrl}`);
-      }
-      
-      // SSL installation is now handled by the container itself
-      let sslCreated = false;
-      if (webhookData.publicIp) {
-        console.log(`🔐 SSL installation will be handled by container for IP: ${webhookData.publicIp}`);
-        sslCreated = true; // We'll consider it successful since container will handle it
-      }
-
       return {
         success: true,
-        dnsCreated,
-        sslCreated,
-        message: webhookData.publicIp 
+        dnsCreated: false,
+        sslCreated: false,
+        message: webhookData.publicIp
           ? `Project updated successfully. Public IP: ${webhookData.publicIp} - DNS record will be created manually later`
-          : `Project updated successfully but no public IP available`
+          : `Project updated successfully but no public IP available`,
       };
-      
     } catch (error) {
-      console.error('Error handling container ready webhook:', error);
-      
-      // Log detailed error information
-      console.error('Webhook data received:', JSON.stringify(webhookData, null, 2));
-      console.error('Error details:', error.message);
-      
       return {
         success: false,
         dnsCreated: false,
         sslCreated: false,
-        message: `Webhook processing failed: ${error.message}`
+        message: `Webhook processing failed: ${error.message}`,
       };
     }
   }
@@ -912,7 +910,10 @@ export class ECSService {
   /**
    * Create Route 53 DNS record for project
    */
-  private async createDNSRecord(subdomain: string, publicUrl: string): Promise<void> { 
+  private async createDNSRecord(
+    subdomain: string,
+    publicUrl: string,
+  ): Promise<void> {
     try {
       // Extract IP address from public URL
       const ipMatch = publicUrl.match(/http:\/\/([^:]+)/);
@@ -926,18 +927,22 @@ export class ECSService {
       const command = new ChangeResourceRecordSetsCommand({
         HostedZoneId: this.hostedZoneId,
         ChangeBatch: {
-          Changes: [{
-            Action: 'UPSERT',
-            ResourceRecordSet: {
-              Name: subdomain,
-              Type: 'A',
-              TTL: 300,
-              ResourceRecords: [{
-                Value: publicIp
-              }]
-            }
-          }]
-        }
+          Changes: [
+            {
+              Action: 'UPSERT',
+              ResourceRecordSet: {
+                Name: subdomain,
+                Type: 'A',
+                TTL: 300,
+                ResourceRecords: [
+                  {
+                    Value: publicIp,
+                  },
+                ],
+              },
+            },
+          ],
+        },
       });
 
       await this.route53Client.send(command);
@@ -947,6 +952,4 @@ export class ECSService {
       throw error;
     }
   }
-
-
 }
