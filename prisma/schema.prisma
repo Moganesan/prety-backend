@@ -143,6 +143,7 @@ model ProjectModification {
 }
 
 enum ProjectStatus {
+  PROVISIONING
   INITIALIZING
   PENDING
   RUNNING
