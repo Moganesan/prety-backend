@@ -182,6 +182,8 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     echo "🔌 IDE API accessible on port 8080"
     
     # Call webhook to notify backend that container is ready
+    echo "📡 Attempting to notify backend via webhook..."
+    
     if [ -n "$BACKEND_URL" ]; then
         echo "📡 Calling webhook to notify backend..."
         
@@ -204,14 +206,27 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
         
         # Call webhook with retry logic
         WEBHOOK_SUCCESS=false
+        set +e
         for attempt in 1 2 3; do
             echo "📡 Webhook attempt $attempt/3..."
             
-            WEBHOOK_RESPONSE=$(curl -s -w "\n%{http_code}" \
+            # Use timeout to prevent hanging
+            WEBHOOK_RESPONSE=$(timeout 30 curl -s -w "\n%{http_code}" \
                 -X POST \
                 -H "Content-Type: application/json" \
                 -d "$WEBHOOK_DATA" \
                 "$BACKEND_URL/api/ecs/container-ready" 2>/dev/null)
+            
+            CURL_EXIT_CODE=$?
+            
+            if [ $CURL_EXIT_CODE -eq 124 ]; then
+                echo "❌ Webhook call timed out after 30 seconds"
+                if [ $attempt -lt 3 ]; then
+                    echo "⏳ Retrying in 10 seconds..."
+                    sleep 10
+                fi
+                continue
+            fi
             
             HTTP_CODE=$(echo "$WEBHOOK_RESPONSE" | tail -n1)
             RESPONSE_BODY=$(echo "$WEBHOOK_RESPONSE" | head -n -1)
@@ -252,7 +267,8 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     else
         echo "⚠️ BACKEND_URL not set, skipping webhook call"
     fi
-    echo "🔒 SSL monitor will be started after webhook call"
+    set -e
+    echo "🔒 Webhook notification completed"
     
     # With the new optimized approach, the public URL is managed by the backend
     # and accessed via ALB + subdomain (project-{id}.prettyai.dev)
@@ -266,8 +282,12 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     
     # Keep container running
     echo "🔄 Container is ready. Keeping it running..."
+    echo "📝 Container startup completed successfully at $(date)"
+    
+    # Simple keep-alive - let the existing processes keep the container alive
     tail -f /dev/null
 else
     echo "❌ Failed to start static server"
+    echo "📝 Container startup failed at $(date)"
     exit 1
 fi
