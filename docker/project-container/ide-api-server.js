@@ -21,51 +21,38 @@ class IDEAPIServer {
 
   setupRoutes() {
     // File operations
-    this.app.get('/api/ide/files/:projectId', this.listFiles.bind(this));
-    this.app.get('/api/ide/files/:projectId/read', this.readFile.bind(this));
-    this.app.post('/api/ide/files/:projectId/write', this.writeFile.bind(this));
-    this.app.post(
-      '/api/ide/files/:projectId/create',
-      this.createFile.bind(this),
-    );
-    this.app.delete(
-      '/api/ide/files/:projectId/delete',
-      this.deleteFile.bind(this),
-    );
+    this.app.get('/api/ide/files', this.listFiles.bind(this));
+    this.app.get('/api/ide/files/read', this.readFile.bind(this));
+    this.app.post('/api/ide/files/write', this.writeFile.bind(this));
+    this.app.post('/api/ide/files/create', this.createFile.bind(this));
+    this.app.delete('/api/ide/files/delete', this.deleteFile.bind(this));
 
     // Command execution
-    this.app.post(
-      '/api/ide/command/:projectId/run',
-      this.runCommand.bind(this),
-    );
+    this.app.post('/api/ide/command/run', this.runCommand.bind(this));
 
     // Project operations
+    this.app.post('/api/ide/project/build', this.buildProject.bind(this));
     this.app.post(
-      '/api/ide/project/:projectId/build',
-      this.buildProject.bind(this),
-    );
-    this.app.post(
-      '/api/ide/project/:projectId/dev-server/start',
+      '/api/ide/project/dev-server/start',
       this.startDevServer.bind(this),
     );
     this.app.post(
-      '/api/ide/project/:projectId/dev-server/stop',
+      '/api/ide/project/dev-server/stop',
       this.stopDevServer.bind(this),
     );
-    this.app.get(
-      '/api/ide/project/:projectId/info',
-      this.getProjectInfo.bind(this),
-    );
+    this.app.get('/api/ide/project/info', this.getProjectInfo.bind(this));
 
     // Health check
     this.app.get('/health', (req, res) => {
       res.json({ status: 'healthy', timestamp: new Date().toISOString() });
     });
+
+    // Development server status check
+    this.app.get('/dev-server/status', this.getDevServerStatus.bind(this));
   }
 
   async listFiles(req, res) {
     try {
-      const { projectId } = req.params;
       const { directory = '' } = req.query;
 
       const fullPath = path.join('/app/project', 'template', directory);
@@ -93,7 +80,6 @@ class IDEAPIServer {
 
   async readFile(req, res) {
     try {
-      const { projectId } = req.params;
       const { filePath } = req.query;
 
       const fullPath = path.join('/app/project', 'template', filePath);
@@ -107,7 +93,6 @@ class IDEAPIServer {
 
   async writeFile(req, res) {
     try {
-      const { projectId } = req.params;
       const { filePath, content } = req.body;
 
       const fullPath = path.join('/app/project', 'template', filePath);
@@ -119,6 +104,9 @@ class IDEAPIServer {
       // Write file
       await fs.writeFile(fullPath, content, 'utf8');
 
+      // Log file change for debugging
+      console.log(`📝 File updated: ${filePath}`);
+
       res.json({ success: true, filePath });
     } catch (error) {
       res.status(500).json({ success: false, error: error.message });
@@ -127,7 +115,6 @@ class IDEAPIServer {
 
   async createFile(req, res) {
     try {
-      const { projectId } = req.params;
       const { filePath, isDirectory = false } = req.body;
 
       const fullPath = path.join('/app/project', 'template', filePath);
@@ -148,7 +135,6 @@ class IDEAPIServer {
 
   async deleteFile(req, res) {
     try {
-      const { projectId } = req.params;
       const { filePath } = req.query;
 
       const fullPath = path.join('/app/project', 'template', filePath);
@@ -162,7 +148,6 @@ class IDEAPIServer {
 
   async runCommand(req, res) {
     try {
-      const { projectId } = req.params;
       const { command, cwd = '' } = req.body;
 
       const workingDir = path.join('/app/project', 'template', cwd);
@@ -181,7 +166,6 @@ class IDEAPIServer {
 
   async buildProject(req, res) {
     try {
-      const { projectId } = req.params;
       const workingDir = `/app/project/template`;
       const { stdout, stderr } = await execAsync('npm run build', {
         cwd: workingDir,
@@ -200,15 +184,18 @@ class IDEAPIServer {
 
   async startDevServer(req, res) {
     try {
-      const { projectId } = req.params;
       const workingDir = `/app/project/template`;
 
-      // Start dev server in background
-      exec('npm run dev', { cwd: workingDir }, (error, stdout, stderr) => {
-        if (error) {
-          console.error('Error starting dev server:', error);
-        }
-      });
+      // Start dev server in background with --no-open flag to prevent browser opening
+      exec(
+        'npm run dev -- --host 0.0.0.0 --port 3000 --no-open',
+        { cwd: workingDir },
+        (error, stdout, stderr) => {
+          if (error) {
+            console.error('Error starting dev server:', error);
+          }
+        },
+      );
 
       res.json({ success: true, message: 'Dev server started in background' });
     } catch (error) {
@@ -218,7 +205,6 @@ class IDEAPIServer {
 
   async stopDevServer(req, res) {
     try {
-      const { projectId } = req.params;
       const workingDir = `/app/project/template`;
 
       // Kill dev server process
@@ -232,7 +218,6 @@ class IDEAPIServer {
 
   async getProjectInfo(req, res) {
     try {
-      const { projectId } = req.params;
       const workingDir = `/app/project/template`;
 
       // Check if project directory exists
@@ -263,6 +248,47 @@ class IDEAPIServer {
         packageJsonExists,
         projectInfo,
         workingDir,
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  }
+
+  async getDevServerStatus(req, res) {
+    try {
+      // Check if dev server is running on port 3000
+      const { exec } = require('child_process');
+      const util = require('util');
+      const execAsync = util.promisify(exec);
+
+      // Check if port 3000 is listening
+      const { stdout } = await execAsync(
+        'netstat -tlnp | grep :3000 || echo "not found"',
+      );
+      const isPortListening = !stdout.includes('not found');
+
+      // Try to connect to dev server
+      let isDevServerResponding = false;
+      try {
+        const response = await fetch('http://localhost:3000');
+        isDevServerResponding = response.ok;
+      } catch (error) {
+        console.log('Dev server not responding:', error.message);
+      }
+
+      // Check if Vite process is running
+      const { stdout: psOutput } = await execAsync(
+        'ps aux | grep "npm run dev" | grep -v grep || echo "not found"',
+      );
+      const isViteProcessRunning = !psOutput.includes('not found');
+
+      res.json({
+        success: true,
+        isPortListening,
+        isDevServerResponding,
+        isViteProcessRunning,
+        port: 3000,
+        timestamp: new Date().toISOString(),
       });
     } catch (error) {
       res.status(500).json({ success: false, error: error.message });
