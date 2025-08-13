@@ -30,6 +30,7 @@ RUN mkdir -p /app/project /app/templates /app/.npm-cache
 ENV NODE_OPTIONS="--max-old-space-size=2048"
 ENV NPM_CONFIG_CACHE="/app/.npm-cache"
 ENV NPM_CONFIG_TMP="/tmp"
+ENV BROWSER=none
 
 # Create nginx configuration directories
 RUN mkdir -p /etc/nginx/http.d /var/log/nginx

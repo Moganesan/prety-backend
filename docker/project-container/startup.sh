@@ -141,7 +141,7 @@ git push -u origin main
 
 # Start development server for instant updates
 echo "🚀 Starting development server on port $DEV_PORT..."
-cd $PROJECT_DIR/template && npm run dev -- --host 0.0.0.0 --port $DEV_PORT &
+cd $PROJECT_DIR/template && npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open &
 DEV_SERVER_PID=$!
 echo "✅ Development server started (PID: $DEV_SERVER_PID)"
 
