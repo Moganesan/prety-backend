@@ -38,9 +38,12 @@ RUN mkdir -p /etc/nginx/http.d /var/log/nginx
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY nginx-default.conf /etc/nginx/http.d/default.conf
 
-# Copy startup script and WebSocket server
+# Copy startup script and API server
 COPY startup.sh /app/
-COPY websocket-server.js /app/
+COPY ide-api-server.js /app/
+
+# Install Express.js for the API server
+RUN npm install express
 
 # Set permissions for startup script (do this as root)
 RUN chmod +x /app/startup.sh

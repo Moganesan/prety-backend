@@ -96,7 +96,7 @@ set -e
 if grep -iq "error" "$LOG_FILE"; then
     echo "❌ Error found in logs, sending error lines to pretty CLI for auto-fix..."
     ERROR_LINES=$(grep -i "error" "$LOG_FILE" | tail -c 10000)
-    npx --prefix /app/cli-tool/pretty-cli pretty run "fix this errors$ERROR_LINES"
+    npx --prefix /app/cli-tool/pretty-cli pretty run "fix this errors $ERROR_LINES"
 else
     echo "✅ No errors found in logs. Skipping auto-fix."
 fi
@@ -135,12 +135,9 @@ git commit -m "Initial commit from Pretty AI platform"
 git branch -M main
 git push -u origin main
 
-# Serve static files from the build output (e.g., dist or build directory)
-echo "🌐 Serving static files..."
-# Install serve locally in the project directory
-npm install serve
-# Serve the build output directory using npx
-cd $PROJECT_DIR/template && npx serve -s dist -l $PORT &
+# Serve static files using Vite's preview command
+echo "🌐 Serving static files with Vite..."
+cd $PROJECT_DIR/template && npm run preview -- --port $PORT --host 0.0.0.0 &
 
 # Wait for the server to start
 echo "⏳ Waiting for static server to start..."
@@ -176,13 +173,13 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     echo "✅ Nginx started successfully"
     echo "🌐 Application accessible via HTTP on port 80"
     
-    # Start WebSocket server for IDE
-    echo "🔌 Starting WebSocket server for IDE..."
-    cd /app && node websocket-server.js &
-    WEBSOCKET_PID=$!
+    # Start HTTP API server for IDE
+    echo "🔌 Starting HTTP API server for IDE..."
+    cd /app && node ide-api-server.js &
+    API_SERVER_PID=$!
     
-    echo "✅ WebSocket server started (PID: $WEBSOCKET_PID)"
-    echo "🔌 IDE WebSocket accessible on port 8080"
+    echo "✅ HTTP API server started (PID: $API_SERVER_PID)"
+    echo "🔌 IDE API accessible on port 8080"
     
     # Call webhook to notify backend that container is ready
     if [ -n "$BACKEND_URL" ]; then
