@@ -1,5 +1,5 @@
 import { ObjectType, Field, Int } from '@nestjs/graphql';
-
+import { ProjectStatus } from '@prisma/client';
 @ObjectType()
 export class ECSContainerResult {
   @Field()
@@ -9,7 +9,7 @@ export class ECSContainerResult {
   clusterName: string;
 
   @Field()
-  status: string;
+  status: ProjectStatus;
 
   @Field({ nullable: true })
   publicUrl?: string;

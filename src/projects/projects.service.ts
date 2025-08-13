@@ -4,6 +4,7 @@ import { ECSService } from '../ecs/ecs.service';
 import { CreateProjectInput } from './dto/create-project.input';
 import { ModifyProjectInput } from './dto/modify-project.input';
 import { CreateProjectResult, ModifyProjectResult, Project } from './entities/project.entity';
+import { ProjectStatus } from '@prisma/client';
 
 @Injectable()
 export class ProjectsService {
@@ -20,7 +21,7 @@ export class ProjectsService {
         name: data.name,
         prompt: data.prompt,
         template: data.template || 'vite-react-ts', // Default template
-        deploymentStatus: 'INITIALIZING',
+        deploymentStatus: ProjectStatus.INITIALIZING,
         aiModel: 'claude-4-sonnet', // Default AI model
         description: data.prompt, // Use prompt as description initially
       },
@@ -74,7 +75,7 @@ export class ProjectsService {
     // 2. Update project status to modifying
     await this.prisma.project.update({
       where: { id: projectId },
-      data: { deploymentStatus: 'MODIFYING' },
+      data: { deploymentStatus: ProjectStatus.MODIFYING },
     });
 
     try {
@@ -85,7 +86,7 @@ export class ProjectsService {
       await this.prisma.project.update({
         where: { id: projectId },
         data: {
-          deploymentStatus: 'RUNNING',
+          deploymentStatus: ProjectStatus.RUNNING,
           updatedAt: new Date(),
         },
       });
@@ -106,7 +107,7 @@ export class ProjectsService {
       // 5. Update project status to failed if modification fails
       await this.prisma.project.update({
         where: { id: projectId },
-        data: { deploymentStatus: 'FAILED' },
+        data: { deploymentStatus: ProjectStatus.FAILED },
       });
       throw error;
     }

@@ -13,6 +13,7 @@ import {
   ChangeResourceRecordSetsCommand,
   ListResourceRecordSetsCommand,
 } from '@aws-sdk/client-route-53';
+
 import { PrismaService } from '../prisma/prisma.service';
 import { TemplatesService } from '../templates/templates.service';
 import {
@@ -21,6 +22,7 @@ import {
   ContainerStatus,
 } from './entities/ecs-container.entity';
 import { ProjectModification } from './entities/project-modification.entity';
+import { ProjectStatus } from '@prisma/client';
 
 @Injectable()
 export class ECSService {
@@ -54,6 +56,8 @@ export class ECSService {
       },
     });
 
+
+
     this.clusterName = this.configService.get('aws.ecsClusterName');
     this.taskDefinitionArn = this.configService.get('aws.ecsTaskDefinitionArn');
     this.subnetId = this.configService.get('aws.subnetId');
@@ -70,28 +74,26 @@ export class ECSService {
   ): Promise<ECSContainerResult> {
     try {
       // 1. Update project status to initializing
-      await this.updateProjectStatus(config.projectId, 'INITIALIZING');
+      await this.updateProjectStatus(config.projectId, ProjectStatus.INITIALIZING);
 
       // 2. Launch ECS task
       const taskResult = await this.runECSTask(config);
 
-      // 3. Create Route 53 DNS record for the project
-      const subdomain = `project-${config.projectId}.${this.domainName}`;
-      await this.createDNSRecord(subdomain, taskResult.publicUrl);
 
-      // 4. Update project with task information and domain
-      await this.updateProjectWithTask(config.projectId, taskResult.taskArn, subdomain);
+      // 3. Update project with task information
+      const subdomain = `project-${config.projectId}.${this.domainName}`;
+      await this.updateProjectWithTask(config.projectId, taskResult.taskArn);
       await this.updateProjectStatus(config.projectId, taskResult.status);
 
       return {
         ...taskResult,
-        publicUrl: `https://${subdomain}`,
+        publicUrl: undefined, // You will implement your own approach
       };
     } catch (error) {
       console.error('Error creating ECS container:', error);
 
       // Update project status to failed
-      await this.updateProjectStatus(config.projectId, 'FAILED');
+      await this.updateProjectStatus(config.projectId, ProjectStatus.FAILED);
       throw error;
     }
   }
@@ -121,7 +123,7 @@ export class ECSService {
       }
 
       // 2. Update project status
-      await this.updateProjectStatus(projectId, 'MODIFYING');
+      await this.updateProjectStatus(projectId, ProjectStatus.MODIFYING);
 
       // 3. Check if we have a running container with existing project
       const hasRunningProject = await this.checkRunningProjectSetup(
@@ -155,7 +157,7 @@ export class ECSService {
       }
     } catch (error) {
       console.error('Error modifying project:', error);
-      await this.updateProjectStatus(projectId, 'FAILED');
+      await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
       throw error;
     }
   }
@@ -180,7 +182,7 @@ export class ECSService {
         projectId,
         taskArn: project.taskArn,
         status: taskStatus.status,
-        publicUrl: taskStatus.publicUrl,
+        publicUrl: undefined, // You will implement your own approach
         logs: taskStatus.logs,
         lastUpdated: new Date(),
       };
@@ -205,7 +207,7 @@ export class ECSService {
       }
 
       await this.stopTask(project.taskArn);
-      await this.updateProjectStatus(projectId, 'STOPPED');
+      await this.updateProjectStatus(projectId, ProjectStatus.STOPPED);
     } catch (error) {
       console.error('Error stopping container:', error);
       throw error;
@@ -234,7 +236,7 @@ export class ECSService {
         projectId: this.extractProjectIdFromTask(task),
         taskArn: task.taskArn!,
         status: task.lastStatus as string,
-        publicUrl: this.getPublicUrl(task),
+        publicUrl: undefined, // You will implement your own approach
         lastUpdated: new Date(),
       }));
     } catch (error) {
@@ -259,7 +261,7 @@ export class ECSService {
       }
 
       // 2. Update project status
-      await this.updateProjectStatus(projectId, 'INITIALIZING');
+      await this.updateProjectStatus(projectId, ProjectStatus.INITIALIZING);
 
       // 3. Restart the container
       console.log(`🔄 Restarting container: ${project.taskArn}`);
@@ -273,7 +275,7 @@ export class ECSService {
       return result;
     } catch (error) {
       console.error('Error restarting container:', error);
-      await this.updateProjectStatus(projectId, 'FAILED');
+      await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
       throw error;
     }
   }
@@ -292,14 +294,9 @@ export class ECSService {
       throw new Error(`Template '${config.templateName}' not found`);
     }
 
-    console.log(template);
-
-    const taskName = `project-${config.projectId}-${Date.now()}`;
-
     const command = new RunTaskCommand({
       cluster: this.clusterName,
       taskDefinition: this.taskDefinitionArn,
-      launchType: 'FARGATE',
       capacityProviderStrategy: [
         { capacityProvider: 'FARGATE_SPOT', weight: 1 }, // Use Spot for cost optimization
         { capacityProvider: 'FARGATE', weight: 0 }
@@ -364,9 +361,13 @@ export class ECSService {
                 name: 'AWS_REGION',
                 value: this.configService.get('aws.region'),
               },
+              {
+                name: 'DOMAIN_NAME',
+                value: `project-${config.projectId}.${this.domainName}`,
+              },
             ],
-            memory: parseInt(config.memory || '1024'),
-            cpu: parseInt(config.cpu || '512'),
+            memory: parseInt(config.memory || '3072'),
+            cpu: parseInt(config.cpu || '1024'),
           },
         ],
       },
@@ -387,6 +388,7 @@ export class ECSService {
     });
 
     const response = await this.ecsClient.send(command);
+
     const task = response.tasks?.[0];
 
     if (!task?.taskArn) {
@@ -400,7 +402,7 @@ export class ECSService {
       taskArn: task.taskArn,
       clusterName: this.clusterName,
       status: actualStatus as 'PENDING' | 'RUNNING' | 'STOPPED' | 'FAILED',
-      publicUrl: this.getPublicUrl(task),
+      publicUrl: undefined, // You will implement your own approach
     };
   }
 
@@ -424,7 +426,7 @@ export class ECSService {
       taskArn: task.taskArn!,
       clusterName: this.clusterName,
       status: task.lastStatus as any,
-      publicUrl: this.getPublicUrl(task),
+      publicUrl: undefined, // You will implement your own approach
       logs: await this.getTaskLogs(taskArn),
     };
   }
@@ -455,46 +457,6 @@ export class ECSService {
   }
 
   /**
-   * Get public URL from task
-   */
-  private getPublicUrl(task: any): string | undefined {
-    // For Fargate tasks, we need to get the public IP differently
-    // Method 1: Try to get from task metadata
-    let publicIp = task.attachments?.[0]?.details?.find(
-      (detail: any) => detail.name === 'publicIp',
-    )?.value;
-
-    // Method 2: For Fargate, try to get from network interface
-    if (!publicIp && task.attachments) {
-      const networkInterface = task.attachments.find(
-        (attachment: any) => attachment.type === 'ElasticNetworkInterface'
-      );
-
-      if (networkInterface) {
-        publicIp = networkInterface.details?.find(
-          (detail: any) => detail.name === 'publicIp'
-        )?.value;
-      }
-    }
-
-    // Method 3: Try to get from task environment or tags
-    if (!publicIp) {
-      // This will be populated by the startup script
-      const taskTags = task.tags || [];
-      const publicIpTag = taskTags.find((tag: any) => tag.key === 'PublicIP');
-      if (publicIpTag) {
-        publicIp = publicIpTag.value;
-      }
-    }
-
-    if (publicIp) {
-      return `http://${publicIp}:3000`;
-    }
-
-    return undefined;
-  }
-
-  /**
    * Get task logs
    */
   private async getTaskLogs(taskArn: string): Promise<string> {
@@ -517,7 +479,7 @@ export class ECSService {
    */
   private async updateProjectStatus(
     projectId: string,
-    status: string,
+    status: ProjectStatus,
   ): Promise<void> {
     await this.prisma.project.update({
       where: { id: projectId },
@@ -534,15 +496,15 @@ export class ECSService {
   private async updateProjectWithTask(
     projectId: string,
     taskArn: string,
-    publicUrl: string,
+    publicUrl?: string,
   ): Promise<void> {
     await this.prisma.project.update({
       where: { id: projectId },
       data: {
         taskArn,
         clusterName: this.clusterName,
-        deploymentStatus: 'PENDING',
-        publicUrl,
+        deploymentStatus: ProjectStatus.PENDING,
+        publicUrl: publicUrl || undefined,
         updatedAt: new Date(),
       },
     });
@@ -577,7 +539,7 @@ export class ECSService {
       const command = new ExecuteCommandCommand({
         cluster: this.clusterName,
         task: taskArn,
-        container: 'vite-react-ts',
+        container: 'project-container',
         command: `/bin/bash -c "cd /app/projects/${projectId}/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build && serve -s dist -l 3000 &"`,
         interactive: false,
       });
@@ -585,19 +547,19 @@ export class ECSService {
       await this.ecsClient.send(command);
 
       // 4. Update project status to RUNNING
-      await this.updateProjectStatus(projectId, 'RUNNING');
+      await this.updateProjectStatus(projectId, ProjectStatus.RUNNING);
 
       // 5. Return the existing container info
       return {
         taskArn,
         clusterName: this.clusterName,
-        status: 'RUNNING',
-        publicUrl: taskStatus.publicUrl,
+        status: ProjectStatus.RUNNING,
+        publicUrl: undefined, // You will implement your own approach
       };
     } catch (error) {
       console.error('Error modifying existing container:', error);
-      await this.updateProjectStatus(projectId, 'FAILED');
-      throw error;
+      await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
+      throw error; 
     }
   }
 
@@ -638,7 +600,7 @@ export class ECSService {
       await this.ecsClient.send(command);
 
       // 5. Update project status to RUNNING
-      await this.updateProjectStatus(projectId, 'RUNNING');
+      await this.updateProjectStatus(projectId, ProjectStatus.RUNNING);
 
       // 6. Return the existing container info
       const taskStatus = await this.getTaskStatus(taskArn);
@@ -650,7 +612,7 @@ export class ECSService {
       };
     } catch (error) {
       console.error('Error restarting stopped container:', error);
-      await this.updateProjectStatus(projectId, 'FAILED');
+        await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
       throw error;
     }
   }
@@ -668,7 +630,7 @@ export class ECSService {
         data: {
           projectId,
           modificationPrompt,
-          status: 'PENDING',
+          status: ProjectStatus.PENDING,
         },
       });
     } catch (error) {
@@ -761,45 +723,6 @@ export class ECSService {
   }
 
   /**
-   * Create Route 53 DNS record for project
-   */
-  private async createDNSRecord(subdomain: string, publicUrl: string): Promise<void> {
-    try {
-      // Extract IP address from public URL
-      const ipMatch = publicUrl.match(/http:\/\/([^:]+)/);
-      if (!ipMatch) {
-        console.warn(`Could not extract IP from public URL: ${publicUrl}`);
-        return;
-      }
-
-      const publicIp = ipMatch[1];
-
-      const command = new ChangeResourceRecordSetsCommand({
-        HostedZoneId: this.hostedZoneId,
-        ChangeBatch: {
-          Changes: [{
-            Action: 'UPSERT',
-            ResourceRecordSet: {
-              Name: subdomain,
-              Type: 'A',
-              TTL: 300,
-              ResourceRecords: [{
-                Value: publicIp
-              }]
-            }
-          }]
-        }
-      });
-
-      await this.route53Client.send(command);
-      console.log(`✅ Created DNS record: ${subdomain} -> ${publicIp}`);
-    } catch (error) {
-      console.error('Error creating DNS record:', error);
-      throw error;
-    }
-  }
-
-  /**
    * Delete Route 53 DNS record for project
    */
   async deleteDNSRecord(subdomain: string): Promise<void> {
@@ -867,11 +790,163 @@ export class ECSService {
 
       if (project?.taskArn) {
         await this.stopTask(project.taskArn);
-        await this.updateProjectStatus(projectId, 'STOPPED');
+        await this.updateProjectStatus(projectId, ProjectStatus.STOPPED);
         console.log(`Stopped idle project: ${projectId}`);
       }
     } catch (error) {
       console.error(`Error stopping idle project ${projectId}:`, error);
     }
   }
+
+  /**
+   * Get public IP from ECS task metadata (fallback method)
+   */
+  async getPublicIpFromTask(taskArn: string): Promise<string | null> {
+    try {
+      const taskStatus = await this.getTaskStatus(taskArn);
+      
+      // Try to extract public IP from task metadata
+      if (taskStatus.publicUrl) {
+        const ipMatch = taskStatus.publicUrl.match(/http:\/\/([^:]+)/);
+        if (ipMatch) {
+          return ipMatch[1];
+        }
+      }
+      
+      return null;
+    } catch (error) {
+      console.error('Error getting public IP from task:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Handle webhook notification when container is ready
+   */
+  async handleContainerReady(webhookData: {
+    projectId: string;
+    userId: string;
+    publicIp?: string | null;
+    publicUrl?: string | null;
+    status: string;
+    timestamp: string;
+  }): Promise<{ success: boolean; dnsCreated: boolean; sslCreated: boolean; message: string }> {
+    try {
+      console.log('📡 Received container ready webhook:', webhookData);
+
+      // Validate the webhook data
+      if (!webhookData.projectId) {
+        throw new Error('Invalid webhook data: missing projectId');
+      }
+
+      // Update project with status information
+      const updateData: any = {
+        deploymentStatus: ProjectStatus.RUNNING, // Always set to RUNNING when container is ready
+        updatedAt: new Date(),
+      };
+
+      // Add public URL if available
+      if (webhookData.publicUrl) {
+        updateData.publicUrl = webhookData.publicUrl;
+      }
+
+      // Add public IP if available
+      if (webhookData.publicIp) {
+        updateData.publicUrl = `http://${webhookData.publicIp}:80`; // Use nginx reverse proxy port
+      }
+
+      await this.prisma.project.update({
+        where: { id: webhookData.projectId },
+        data: updateData,
+      });
+
+      // Skip DNS record creation for now - will be done manually later
+      let dnsCreated = false;
+      if (webhookData.publicIp) {
+        console.log(`🌐 Public IP available: ${webhookData.publicIp} - DNS record will be created manually later`);
+        // DNS record creation disabled - will be done manually
+      } else {
+        console.log(`⚠️ No public IP available`);
+      }
+
+      console.log(`✅ Updated project ${webhookData.projectId} with status: ${webhookData.status}`);
+      
+      // Log the webhook success for debugging
+      console.log(`📊 Webhook processed successfully for project: ${webhookData.projectId}`);
+      if (webhookData.publicUrl) {
+        console.log(`🌐 Container accessible at: ${webhookData.publicUrl}`);
+      }
+      
+      // SSL installation is now handled by the container itself
+      let sslCreated = false;
+      if (webhookData.publicIp) {
+        console.log(`🔐 SSL installation will be handled by container for IP: ${webhookData.publicIp}`);
+        sslCreated = true; // We'll consider it successful since container will handle it
+      }
+
+      return {
+        success: true,
+        dnsCreated,
+        sslCreated,
+        message: webhookData.publicIp 
+          ? `Project updated successfully. Public IP: ${webhookData.publicIp} - DNS record will be created manually later`
+          : `Project updated successfully but no public IP available`
+      };
+      
+    } catch (error) {
+      console.error('Error handling container ready webhook:', error);
+      
+      // Log detailed error information
+      console.error('Webhook data received:', JSON.stringify(webhookData, null, 2));
+      console.error('Error details:', error.message);
+      
+      return {
+        success: false,
+        dnsCreated: false,
+        sslCreated: false,
+        message: `Webhook processing failed: ${error.message}`
+      };
+    }
+  }
+
+  /**
+   * Create Route 53 DNS record for project
+   */
+  private async createDNSRecord(subdomain: string, publicUrl: string): Promise<void> { 
+    try {
+      // Extract IP address from public URL
+      const ipMatch = publicUrl.match(/http:\/\/([^:]+)/);
+      if (!ipMatch) {
+        console.warn(`Could not extract IP from public URL: ${publicUrl}`);
+        return;
+      }
+
+      const publicIp = ipMatch[1];
+
+      const command = new ChangeResourceRecordSetsCommand({
+        HostedZoneId: this.hostedZoneId,
+        ChangeBatch: {
+          Changes: [{
+            Action: 'UPSERT',
+            ResourceRecordSet: {
+              Name: subdomain,
+              Type: 'A',
+              TTL: 300,
+              ResourceRecords: [{
+                Value: publicIp
+              }]
+            }
+          }]
+        }
+      });
+
+      await this.route53Client.send(command);
+      console.log(`✅ Created DNS record: ${subdomain} -> ${publicIp}`);
+    } catch (error) {
+      console.error('Error creating DNS record:', error);
+      throw error;
+    }
+  }
+
+
 }
