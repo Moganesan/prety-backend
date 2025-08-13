@@ -132,4 +132,14 @@ export class IDEController {
       return { success: false, error: error.message };
     }
   }
+
+  @Get('project/:projectId/urls')
+  async getProjectUrls(@Param('projectId') projectId: string) {
+    try {
+      const urls = await this.ideService.getProjectUrls(projectId);
+      return { success: true, ...urls };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
 }

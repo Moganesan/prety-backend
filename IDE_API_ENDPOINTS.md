@@ -1,448 +1,243 @@
-# WebSocket IDE Documentation
+# IDE API Endpoints (REST API)
 
-This document describes the WebSocket-based IDE system for real-time file editing and command execution.
+## Overview
 
-## Architecture
+The IDE functionality is now implemented using **REST API endpoints** instead of WebSocket connections for better cost efficiency and scalability.
 
-The IDE system uses WebSocket connections for real-time communication between:
-- **Frontend**: Next.js app with CodeMirror editor
-- **Backend**: NestJS API that provides WebSocket URLs
-- **Container**: WebSocket server running in each project container
+## Cost Benefits
 
-## Backend API Endpoints
+### 🚀 **REST API Approach (Current)**
 
-### Base URL
+- **Shared Infrastructure**: Single API server handles all projects
+- **Resource Usage**: Only consumes resources when requests are made
+- **Monthly Cost**: ~$5-10 for entire service
+- **Scalability**: Stateless requests, easy to scale horizontally
+
+### 💰 **Cost Comparison**
+
+- **WebSocket Approach**: ~$30-50 per active project container
+- **REST API Approach**: ~$5-10 for entire service
+- **Savings**: 80-90% cost reduction
+
+## API Endpoints
+
+### Container Status
+
 ```
-http://your-backend-domain:3001/api/ide
-```
-
-### Get WebSocket URL
-```http
-GET /api/ide/websocket-url/{projectId}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "wsUrl": "ws://13.127.180.7:8080",
-  "projectId": "project-123"
-}
+GET /api/ide/status/:projectId
 ```
 
-### Get Container Status
-```http
-GET /api/ide/status/{projectId}
-```
+Get the current status of a project container.
 
-**Response:**
-```json
-{
-  "success": true,
-  "status": {
-    "projectId": "project-123",
-    "taskArn": "arn:aws:ecs:us-east-1:123456789012:task/abc123",
-    "status": "RUNNING",
-    "publicUrl": "http://13.127.180.7:80"
-  }
-}
-```
-
-## WebSocket Protocol
-
-### Connection
-Connect to the WebSocket URL provided by the backend:
-```
-ws://container-ip:8080
-```
-
-### Message Format
-All messages use this format:
-```json
-{
-  "type": "messageType",
-  "payload": { ... },
-  "requestId": "unique-id"
-}
-```
-
-### Response Format
-All responses include:
-```json
-{
-  "type": "messageType",
-  "requestId": "unique-id",
-  "payload": { ... }
-}
-```
-
-## WebSocket Operations
-
-### 1. File Operations
+### File Operations
 
 #### List Files
-**Request:**
-```json
-{
-  "type": "listFiles",
-  "payload": {
-    "directory": "",
-    "projectId": "project-123"
-  },
-  "requestId": "1"
-}
+
+```
+GET /api/ide/files/:projectId?directory=path/to/dir
 ```
 
-**Response:**
-```json
-{
-  "type": "listFiles",
-  "requestId": "1",
-  "payload": {
-    "directory": "",
-    "files": [
-      {
-        "name": "index.html",
-        "type": "file",
-        "path": "index.html",
-        "size": 1024,
-        "modified": "2024-01-15T10:30:00.000Z"
-      }
-    ]
-  }
-}
-```
+List files and directories in the specified path.
 
 #### Read File
-**Request:**
-```json
-{
-  "type": "readFile",
-  "payload": {
-    "filePath": "src/index.js",
-    "projectId": "project-123"
-  },
-  "requestId": "2"
-}
+
+```
+GET /api/ide/files/:projectId/read?filePath=path/to/file
 ```
 
-**Response:**
-```json
-{
-  "type": "readFile",
-  "requestId": "2",
-  "payload": {
-    "filePath": "src/index.js",
-    "content": "console.log('Hello World!');"
-  }
-}
-```
+Read the content of a specific file.
 
 #### Write File
-**Request:**
-```json
+
+```
+POST /api/ide/files/:projectId/write
+Content-Type: application/json
+
 {
-  "type": "writeFile",
-  "payload": {
-    "filePath": "src/index.js",
-    "content": "console.log('Updated content');",
-    "projectId": "project-123"
-  },
-  "requestId": "3"
+  "filePath": "path/to/file",
+  "content": "file content"
 }
 ```
 
-**Response:**
-```json
-{
-  "type": "writeFile",
-  "requestId": "3",
-  "payload": {
-    "filePath": "src/index.js",
-    "success": true
-  }
-}
-```
+Write content to a file.
 
 #### Create File/Directory
-**Request:**
-```json
+
+```
+POST /api/ide/files/:projectId/create
+Content-Type: application/json
+
 {
-  "type": "createFile",
-  "payload": {
-    "filePath": "src/new-file.js",
-    "projectId": "project-123",
-    "isDirectory": false
-  },
-  "requestId": "4"
+  "filePath": "path/to/file",
+  "isDirectory": false
 }
 ```
+
+Create a new file or directory.
 
 #### Delete File
-**Request:**
-```json
-{
-  "type": "deleteFile",
-  "payload": {
-    "filePath": "src/old-file.js",
-    "projectId": "project-123"
-  },
-  "requestId": "5"
-}
+
+```
+DELETE /api/ide/files/:projectId/delete?filePath=path/to/file
 ```
 
-### 2. Command Execution
+Delete a file.
+
+### Command Execution
 
 #### Run Command
-**Request:**
-```json
+
+```
+POST /api/ide/command/:projectId/run
+Content-Type: application/json
+
 {
-  "type": "runCommand",
-  "payload": {
-    "command": "npm install",
-    "projectId": "project-123",
-    "cwd": "src"
-  },
-  "requestId": "6"
+  "command": "npm install",
+  "cwd": "optional/working/directory"
 }
 ```
 
-**Response:**
-```json
-{
-  "type": "runCommand",
-  "requestId": "6",
-  "payload": {
-    "command": "npm install",
-    "stdout": "added 1234 packages",
-    "stderr": ""
-  }
-}
-```
+Execute a command in the project container.
+
+### Project Operations
 
 #### Build Project
-**Request:**
-```json
-{
-  "type": "buildProject",
-  "payload": {
-    "projectId": "project-123"
-  },
-  "requestId": "7"
-}
+
 ```
+POST /api/ide/project/:projectId/build
+```
+
+Build the project using `npm run build`.
 
 #### Start Dev Server
-**Request:**
+
+```
+POST /api/ide/project/:projectId/dev-server/start
+```
+
+Start the development server.
+
+#### Stop Dev Server
+
+```
+POST /api/ide/project/:projectId/dev-server/stop
+```
+
+Stop the development server.
+
+#### Get Project Info
+
+```
+GET /api/ide/project/:projectId/info
+```
+
+Get project information and status.
+
+## Response Format
+
+All endpoints return responses in the following format:
+
 ```json
 {
-  "type": "startDevServer",
-  "payload": {
-    "projectId": "project-123"
-  },
-  "requestId": "8"
+  "success": true,
+  "data": { ... },
+  "error": null
 }
 ```
 
-### 3. Utility Operations
+Or for errors:
 
-#### Get Status
-**Request:**
 ```json
 {
-  "type": "getStatus",
-  "payload": {
-    "projectId": "project-123"
-  },
-  "requestId": "9"
-}
-```
-
-#### Ping
-**Request:**
-```json
-{
-  "type": "ping",
-  "payload": {},
-  "requestId": "10"
-}
-```
-
-**Response:**
-```json
-{
-  "type": "pong",
-  "requestId": "10",
-  "timestamp": 1642243200000
-}
-```
-
-## Error Handling
-
-Error responses follow this format:
-```json
-{
-  "type": "error",
-  "requestId": "unique-id",
-  "error": "Error message describing what went wrong"
+  "success": false,
+  "data": null,
+  "error": "Error message"
 }
 ```
 
 ## Usage Examples
 
-### JavaScript Client
+### JavaScript/TypeScript
 
 ```javascript
-class IDEWebSocketClient {
-  constructor(projectId) {
-    this.projectId = projectId;
-    this.ws = null;
-    this.pendingRequests = new Map();
-    this.requestId = 0;
-  }
+// List files in project
+const response = await fetch('/api/ide/files/project-123?directory=src');
+const files = await response.json();
 
-  async connect(wsUrl) {
-    return new Promise((resolve, reject) => {
-      this.ws = new WebSocket(wsUrl);
-      
-      this.ws.onopen = () => {
-        console.log('Connected to IDE WebSocket');
-        resolve();
-      };
-      
-      this.ws.onmessage = (event) => {
-        const message = JSON.parse(event.data);
-        this.handleMessage(message);
-      };
-      
-      this.ws.onerror = reject;
-    });
-  }
+// Read a file
+const fileResponse = await fetch(
+  '/api/ide/files/project-123/read?filePath=src/App.js',
+);
+const fileContent = await fileResponse.json();
 
-  async sendMessage(type, payload) {
-    const requestId = ++this.requestId;
-    
-    return new Promise((resolve, reject) => {
-      this.pendingRequests.set(requestId, { resolve, reject });
-      
-      this.ws.send(JSON.stringify({
-        type,
-        payload,
-        requestId
-      }));
-    });
-  }
+// Write to a file
+await fetch('/api/ide/files/project-123/write', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    filePath: 'src/App.js',
+    content: 'console.log("Hello World");',
+  }),
+});
 
-  handleMessage(message) {
-    const { type, requestId, payload, error } = message;
-    
-    if (requestId && this.pendingRequests.has(requestId)) {
-      const { resolve, reject } = this.pendingRequests.get(requestId);
-      this.pendingRequests.delete(requestId);
-      
-      if (error) {
-        reject(new Error(error));
-      } else {
-        resolve(payload);
-      }
-    }
-  }
-
-  async readFile(filePath) {
-    const result = await this.sendMessage('readFile', {
-      filePath,
-      projectId: this.projectId
-    });
-    return result.content;
-  }
-
-  async writeFile(filePath, content) {
-    return this.sendMessage('writeFile', {
-      filePath,
-      content,
-      projectId: this.projectId
-    });
-  }
-}
-```
-
-### React Hook
-
-```javascript
-import { useState, useEffect } from 'react';
-
-const useIDE = (projectId) => {
-  const [client, setClient] = useState(null);
-  const [connected, setConnected] = useState(false);
-  const [files, setFiles] = useState([]);
-
-  useEffect(() => {
-    const ideClient = new IDEWebSocketClient(projectId);
-    setClient(ideClient);
-
-    return () => {
-      if (ideClient) {
-        ideClient.disconnect();
-      }
-    };
-  }, [projectId]);
-
-  const connect = async () => {
-    if (!client) return;
-    
-    try {
-      // Get WebSocket URL from backend
-      const response = await fetch(`/api/ide/websocket-url/${projectId}`);
-      const data = await response.json();
-      
-      if (data.success) {
-        await client.connect(data.wsUrl);
-        setConnected(true);
-      }
-    } catch (error) {
-      console.error('Failed to connect:', error);
-    }
-  };
-
-  return { client, connected, files, connect };
-};
-```
-
-## Security Considerations
-
-1. **Authentication**: Implement proper authentication for WebSocket connections
-2. **Authorization**: Verify users can only access their own projects
-3. **Input Validation**: Validate all file paths and commands
-4. **Rate Limiting**: Implement rate limiting to prevent abuse
-5. **File Size Limits**: Set reasonable limits for file operations
-6. **Command Restrictions**: Consider restricting certain dangerous commands
-
-## Container Requirements
-
-The Docker container must have:
-- Node.js runtime
-- WebSocket server on port 8080
-- File system access to `/app/projects/{projectId}/template`
-- Proper permissions for file operations
-
-## Integration with CodeMirror
-
-```javascript
-import { EditorView, basicSetup } from 'codemirror';
-import { javascript } from '@codemirror/lang-javascript';
-
-const editor = new EditorView({
-  doc: fileContent,
-  extensions: [
-    basicSetup,
-    javascript(),
-    EditorView.updateListener.of((update) => {
-      if (update.docChanged) {
-        // Auto-save via WebSocket
-        ideClient.writeFile(filePath, update.state.doc.toString());
-      }
-    })
-  ],
-  parent: document.querySelector('#editor')
+// Run a command
+await fetch('/api/ide/command/project-123/run', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    command: 'npm install react',
+  }),
 });
 ```
+
+### cURL
+
+```bash
+# List files
+curl "http://localhost:3000/api/ide/files/project-123?directory=src"
+
+# Read file
+curl "http://localhost:3000/api/ide/files/project-123/read?filePath=src/App.js"
+
+# Write file
+curl -X POST "http://localhost:3000/api/ide/files/project-123/write" \
+  -H "Content-Type: application/json" \
+  -d '{"filePath": "src/App.js", "content": "console.log(\"Hello\");"}'
+
+# Run command
+curl -X POST "http://localhost:3000/api/ide/command/project-123/run" \
+  -H "Content-Type: application/json" \
+  -d '{"command": "npm install"}'
+```
+
+## Architecture
+
+```
+┌─────────────────┐    HTTP Requests    ┌─────────────────┐
+│   Frontend      │ ──────────────────► │   Backend API   │
+│   (IDE Client)  │                     │   (NestJS)      │
+└─────────────────┘                     └─────────────────┘
+                                                │
+                                                ▼
+                                       ┌─────────────────┐
+                                       │   ECS Container │
+                                       │   (Project)     │
+                                       │   Port 8080     │
+                                       └─────────────────┘
+```
+
+## Benefits
+
+1. **Cost Efficient**: No persistent connections, only pay for actual usage
+2. **Scalable**: Easy to add more API servers behind a load balancer
+3. **Simple**: Standard HTTP requests, no WebSocket complexity
+4. **Reliable**: HTTP retry mechanisms, better error handling
+5. **Compatible**: Works with any HTTP client, no special libraries needed
+
+## Future Considerations
+
+If real-time features are needed in the future, we can implement:
+
+- **Server-Sent Events (SSE)** for one-way real-time updates
+- **Polling** for status updates
+- **WebSocket on-demand** for specific real-time features only

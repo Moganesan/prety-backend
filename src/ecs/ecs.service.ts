@@ -345,10 +345,10 @@ export class ECSService {
                 name: 'PROMPT',
                 value: config.prompt,
               },
-              {
-                name: 'PORT',
-                value: (config.port || 3000).toString(),
-              },
+              // PORT environment variable removed - using fixed ports now
+              // Development: 5173 (internal), 3000 (nginx proxy)
+              // Production: 80 (nginx serves static files)
+              // API: 8080 (IDE API server)
               {
                 name: 'ANTHROPIC_API_KEY',
                 value: this.configService.get('anthropic.apiKey') || '',
