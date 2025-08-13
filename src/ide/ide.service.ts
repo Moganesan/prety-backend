@@ -50,14 +50,9 @@ export class IDEService {
         throw new Error('Container not accessible');
       }
 
-      // Extract IP from public URL (assuming format like http://IP:PORT)
-      const urlMatch = container.publicUrl.match(/http:\/\/([^:]+)/);
-      if (!urlMatch) {
-        throw new Error('Invalid public URL format');
-      }
-
-      const containerIp = urlMatch[1];
-      const url = `http://${containerIp}:8080${endpoint}`;
+      // Use nginx proxy on port 80 with /api/ prefix
+      // nginx proxies /api/* requests to the IDE API server on port 8080
+      const url = `${container.publicUrl}/api${endpoint}`;
 
       const response = await fetch(url, {
         method,
@@ -148,13 +143,13 @@ export class IDEService {
         throw new Error('Container not accessible');
       }
 
-      // Extract base URL (remove port if present)
-      const baseUrl = container.publicUrl.replace(/:\d+$/, '');
-
+      // Use nginx configuration:
+      // - Port 80: Production build (nginx serves static files) + API proxy
+      // - Port 3000: Development server (direct access)
       return {
-        production: baseUrl, // Port 80 - production build (nginx serves static files)
-        development: `${baseUrl}:3000`, // Port 3000 - development mode (direct Vite dev server)
-        api: `${baseUrl}:8080` // Port 8080 - IDE API
+        production: container.publicUrl, // Port 80 - production build (nginx serves static files)
+        development: `${container.publicUrl}:3000`, // Port 3000 - development mode (direct Vite dev server)
+        api: `${container.publicUrl}/api` // Port 80 - IDE API (nginx proxy to port 8080)
       };
     } catch (error) {
       this.logger.error(`Failed to get project URLs for ${projectId}:`, error);
