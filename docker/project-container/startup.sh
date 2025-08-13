@@ -1,3 +1,4 @@
+
 #!/bin/bash
 set -e
 
@@ -139,7 +140,7 @@ echo "🌐 Serving static files..."
 # Install serve locally in the project directory
 npm install serve
 # Serve the build output directory using npx
-npx serve -s dist -l $PORT &
+cd $PROJECT_DIR/template && npx serve -s dist -l $PORT &
 
 # Wait for the server to start
 echo "⏳ Waiting for static server to start..."
@@ -148,6 +149,105 @@ sleep 5
 # Check if server is running
 if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     echo "✅ Static server is running on port $PORT"
+    
+    # Get the public IP address using multiple methods
+    echo "🌐 Getting public IP address..."
+    PUBLIC_IP=""
+    
+    # Method 2: Try external services
+    if [ -z "$PUBLIC_IP" ]; then
+        echo "🔍 Trying external IP services..."
+        PUBLIC_IP=$(curl -s --connect-timeout 5 https://ipinfo.io/ip 2>/dev/null || echo "")
+        if [ -n "$PUBLIC_IP" ]; then
+            echo "✅ Got public IP from ipinfo.io: $PUBLIC_IP"
+        fi
+    fi
+    
+    if [ -z "$PUBLIC_IP" ]; then
+        echo "⚠️ Could not determine public IP address"
+    else
+        echo "🌐 Public IP address: $PUBLIC_IP"
+    fi
+    
+    # Start nginx as reverse proxy
+    echo "🌐 Starting nginx as reverse proxy..."
+    nginx
+    
+    echo "✅ Nginx started successfully"
+    echo "🌐 Application accessible via HTTP on port 80"
+    
+    # Call webhook to notify backend that container is ready
+    if [ -n "$BACKEND_URL" ]; then
+        echo "📡 Calling webhook to notify backend..."
+        
+        # Prepare webhook data
+        WEBHOOK_DATA=$(jq -n \
+            --arg projectId "$PROJECT_ID" \
+            --arg userId "$USER_ID" \
+            --arg publicIp "$PUBLIC_IP" \
+            --arg publicUrl "$WEBHOOK_URL" \
+            --arg status "RUNNING" \
+            --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{
+                projectId: $projectId,
+                userId: $userId,
+                publicIp: (if $publicIp != "" then $publicIp else null end),
+                publicUrl: (if $publicIp != "" then $publicUrl else null end),
+                status: $status,
+                timestamp: $timestamp
+            }')
+        
+        # Call webhook with retry logic
+        WEBHOOK_SUCCESS=false
+        for attempt in 1 2 3; do
+            echo "📡 Webhook attempt $attempt/3..."
+            
+            WEBHOOK_RESPONSE=$(curl -s -w "\n%{http_code}" \
+                -X POST \
+                -H "Content-Type: application/json" \
+                -d "$WEBHOOK_DATA" \
+                "$BACKEND_URL/api/ecs/container-ready" 2>/dev/null)
+            
+            HTTP_CODE=$(echo "$WEBHOOK_RESPONSE" | tail -n1)
+            RESPONSE_BODY=$(echo "$WEBHOOK_RESPONSE" | head -n -1)
+            
+            if [ "$HTTP_CODE" = "200" ]; then
+                echo "✅ Webhook call successful!"
+                echo "📊 Response: $RESPONSE_BODY"
+                
+                # Check if webhook was successful
+                if echo "$RESPONSE_BODY" | jq -e '.success == true' >/dev/null 2>&1; then
+                    echo "✅ Webhook processed successfully!"
+                    WEBHOOK_SUCCESS=true
+                    break
+                else
+                    echo "⚠️ Webhook succeeded but processing failed"
+                    if [ $attempt -lt 3 ]; then
+                        echo "⏳ Retrying in 10 seconds..."
+                        sleep 10
+                    else
+                        echo "❌ Webhook processing failed after 3 attempts"
+                        WEBHOOK_SUCCESS=true  # Webhook succeeded, but processing failed
+                    fi
+                fi
+            else
+                echo "❌ Webhook call failed (HTTP $HTTP_CODE): $RESPONSE_BODY"
+                if [ $attempt -lt 3 ]; then
+                    echo "⏳ Retrying in 5 seconds..."
+                    sleep 5
+                fi
+            fi
+        done
+        
+        if [ "$WEBHOOK_SUCCESS" = false ]; then
+            echo "⚠️ Webhook call failed after 3 attempts, but continuing..."
+        else
+            echo "✅ Webhook processed successfully - project is ready!"
+        fi
+    else
+        echo "⚠️ BACKEND_URL not set, skipping webhook call"
+    fi
+    echo "🔒 SSL monitor will be started after webhook call"
     
     # With the new optimized approach, the public URL is managed by the backend
     # and accessed via ALB + subdomain (project-{id}.prettyai.dev)
