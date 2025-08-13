@@ -23,8 +23,8 @@ WORKDIR /app
 RUN addgroup -g 1001 -S prettyai
 RUN adduser -S prettyai -u 1001
 
-# Create directories for projects and templates
-RUN mkdir -p /app/projects /app/templates /app/.npm-cache
+# Create directories for project and templates
+RUN mkdir -p /app/project /app/templates /app/.npm-cache
 
 # Set memory optimization environment variables
 ENV NODE_OPTIONS="--max-old-space-size=2048"

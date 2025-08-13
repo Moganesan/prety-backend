@@ -12,9 +12,13 @@ TEMPLATE_S3_KEY=${TEMPLATE_S3_KEY}
 CLI_TOOL_S3_BUCKET=${CLI_TOOL_S3_BUCKET}
 CLI_TOOL_S3_KEY=${CLI_TOOL_S3_KEY}
 PROMPT=${PROMPT}
-PORT=${PORT:-3000}
 BACKEND_URL=${BACKEND_URL}
 AWS_REGION=${AWS_REGION}
+
+# Fixed ports configuration
+DEV_PORT=3000
+NGINX_PROD_PORT=80
+API_PORT=8080
 
 # 1. Create a new GitHub repo using the API
 GITHUB_TOKEN=${GITHUB_TOKEN}
@@ -26,10 +30,10 @@ echo "Project ID: $PROJECT_ID"
 echo "Template S3: s3://$TEMPLATE_S3_BUCKET/$TEMPLATE_S3_KEY"
 echo "CLI Tool S3: s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY"
 echo "Prompt: $PROMPT"
-echo "Port: $PORT"
+echo "Ports: Dev=$DEV_PORT, Nginx Dev=$NGINX_DEV_PORT, Nginx Prod=$NGINX_PROD_PORT, API=$API_PORT"
 
-# Create project directory
-PROJECT_DIR="/app/projects/$PROJECT_ID"
+# Create project directory (container is dedicated to this project)
+PROJECT_DIR="/app/project"
 mkdir -p $PROJECT_DIR
 cd $PROJECT_DIR
 
@@ -135,17 +139,20 @@ git commit -m "Initial commit from Pretty AI platform"
 git branch -M main
 git push -u origin main
 
-# Serve static files using Vite's preview command
-echo "🌐 Serving static files with Vite..."
-cd $PROJECT_DIR/template && npm run preview -- --port $PORT --host 0.0.0.0 &
+# Start development server for instant updates
+echo "🚀 Starting development server on port $DEV_PORT..."
+cd $PROJECT_DIR/template && npm run dev -- --host 0.0.0.0 --port $DEV_PORT &
+DEV_SERVER_PID=$!
+echo "✅ Development server started (PID: $DEV_SERVER_PID)"
 
-# Wait for the server to start
-echo "⏳ Waiting for static server to start..."
-sleep 5
+# Build the project for production
+echo "🔨 Building project for production..."
+cd $PROJECT_DIR/template && npm run build
+echo "✅ Production build completed - nginx will serve static files from dist folder"
 
-# Check if server is running
-if curl -f http://localhost:$PORT > /dev/null 2>&1; then
-    echo "✅ Static server is running on port $PORT"
+# Check if development server is running
+if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
+    echo "✅ Development server is running on port $DEV_PORT"
     
     # Get the public IP address using multiple methods
     echo "🌐 Getting public IP address..."
@@ -165,7 +172,7 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     else
         echo "🌐 Public IP address: $PUBLIC_IP"
     fi
-    
+
     # Start nginx as reverse proxy
     echo "🌐 Starting nginx as reverse proxy..."
     nginx
@@ -179,7 +186,7 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     API_SERVER_PID=$!
     
     echo "✅ HTTP API server started (PID: $API_SERVER_PID)"
-    echo "🔌 IDE API accessible on port 8080"
+    echo "🔌 IDE API accessible on port $API_PORT"
     
     # Call webhook to notify backend that container is ready
     echo "📡 Attempting to notify backend via webhook..."
@@ -272,7 +279,10 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     
     # With the new optimized approach, the public URL is managed by the backend
     # and accessed via ALB + subdomain (project-{id}.prettyai.dev)
-    echo "🌍 Project accessible via: project-$PROJECT_ID.prettyai.dev"
+    echo "🌍 Project URLs:"
+    echo "   Production: project-$PROJECT_ID.prettyai.dev"
+    echo "   Development: project-$PROJECT_ID.prettyai.dev:$DEV_PORT"
+    echo "   IDE API: project-$PROJECT_ID.prettyai.dev:$API_PORT"
     echo "🔒 Container running in private subnet (no direct public access)"
     echo "🌐 Traffic routed through Application Load Balancer"
     
