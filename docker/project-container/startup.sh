@@ -176,6 +176,14 @@ if curl -f http://localhost:$PORT > /dev/null 2>&1; then
     echo "✅ Nginx started successfully"
     echo "🌐 Application accessible via HTTP on port 80"
     
+    # Start WebSocket server for IDE
+    echo "🔌 Starting WebSocket server for IDE..."
+    cd /app && node websocket-server.js &
+    WEBSOCKET_PID=$!
+    
+    echo "✅ WebSocket server started (PID: $WEBSOCKET_PID)"
+    echo "🔌 IDE WebSocket accessible on port 8080"
+    
     # Call webhook to notify backend that container is ready
     if [ -n "$BACKEND_URL" ]; then
         echo "📡 Calling webhook to notify backend..."

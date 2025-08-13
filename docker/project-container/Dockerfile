@@ -38,8 +38,9 @@ RUN mkdir -p /etc/nginx/http.d /var/log/nginx
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY nginx-default.conf /etc/nginx/http.d/default.conf
 
-# Copy startup script first
+# Copy startup script and WebSocket server
 COPY startup.sh /app/
+COPY websocket-server.js /app/
 
 # Set permissions for startup script (do this as root)
 RUN chmod +x /app/startup.sh
@@ -54,7 +55,7 @@ RUN chown -R root:root /etc/nginx /var/log/nginx
 # USER prettyai
 
 # Expose ports
-EXPOSE 3000 80 443
+EXPOSE 3000 80 443 8080
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
