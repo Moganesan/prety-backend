@@ -55,7 +55,7 @@ model Project {
   taskArn          String? // ECS task ARN
   serviceName      String? // ECS service name
   clusterName      String? // ECS cluster name
-  deploymentStatus String? // 'INITIALIZING', 'PENDING', 'RUNNING', 'STOPPED', 'FAILED', 'MODIFYING'
+  deploymentStatus ProjectStatus? // 'INITIALIZING', 'PENDING', 'RUNNING', 'STOPPED', 'FAILED', 'MODIFYING'
   publicUrl        String? // Public URL of deployed website
   
   // Relations
@@ -140,4 +140,13 @@ model ProjectModification {
   
   @@index([projectId])
   @@index([timestamp])
+}
+
+enum ProjectStatus {
+  INITIALIZING
+  PENDING
+  RUNNING
+  STOPPED
+  FAILED
+  MODIFYING
 }
