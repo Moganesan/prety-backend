@@ -142,4 +142,14 @@ export class IDEController {
       return { success: false, error: error.message };
     }
   }
+
+  @Get('project/:projectId/dev-server/status')
+  async getDevServerStatus(@Param('projectId') projectId: string) {
+    try {
+      const status = await this.ideService.getDevServerStatus(projectId);
+      return { success: true, ...status };
+    } catch (error) {
+      return { success: false, error: error.message };
+    }
+  }
 }
