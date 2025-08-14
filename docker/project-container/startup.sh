@@ -125,22 +125,69 @@ git push -u origin main
 
 # Start development server for instant updates
 echo "🚀 Starting development server on port $DEV_PORT..."
-cd $PROJECT_DIR/template && npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open &
+cd $PROJECT_DIR/template && npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open > /tmp/dev-server.log 2>&1 &
 DEV_SERVER_PID=$!
 echo "✅ Development server started (PID: $DEV_SERVER_PID)"
+
+# Wait a moment for the server to start
+sleep 3
+
+# Check if the process is still running
+if ! kill -0 $DEV_SERVER_PID 2>/dev/null; then
+    echo "❌ Development server process died. Logs:"
+    cat /tmp/dev-server.log
+    exit 1
+fi
 
 # Build the project for production (in background) - with error handling
 echo "🔨 Building project for production..."
 cd $PROJECT_DIR/template
 set +e  # Don't exit on build errors
-npm run build &
+npm run build > /tmp/build.log 2>&1 &
 BUILD_PID=$!
 echo "✅ Production build started (PID: $BUILD_PID)"
 set -e  # Resume normal error handling
 
-# Check if development server is running
+# Wait for development server to be ready
+echo "⏳ Waiting for development server to be ready..."
+for i in {1..30}; do
+    if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
+        echo "✅ Development server is running on port $DEV_PORT"
+        break
+    fi
+    echo "⏳ Waiting for dev server... (attempt $i/30)"
+    sleep 2
+done
+
+# Additional wait to ensure server is fully ready
+echo "⏳ Additional wait for server stability..."
+sleep 3
+
+# Final check if development server is running
 if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
     echo "✅ Development server is running on port $DEV_PORT"
+else
+    echo "❌ Development server failed to start. Checking logs..."
+    if [ -f /tmp/dev-server.log ]; then
+        echo "📋 Development server logs:"
+        cat /tmp/dev-server.log
+    fi
+    
+    echo "🔄 Attempting to restart development server..."
+    cd $PROJECT_DIR/template
+    npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open > /tmp/dev-server-retry.log 2>&1 &
+    DEV_SERVER_PID=$!
+    sleep 5
+    
+    if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
+        echo "✅ Development server restarted successfully"
+    else
+        echo "❌ Development server restart failed. Final logs:"
+        cat /tmp/dev-server-retry.log
+        echo "📝 Container startup failed at $(date)"
+        exit 1
+    fi
+fi
     
     # Start nginx as reverse proxy
     echo "🌐 Starting nginx as reverse proxy..."

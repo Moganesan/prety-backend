@@ -25,8 +25,8 @@ RUN addgroup -g 1001 -S prettyai
 RUN adduser -S prettyai -u 1001
 
 # Create directories for project and templates
-# Note: /app/project will be mounted from EFS at runtime
-RUN mkdir -p /app/project /app/templates /app/.npm-cache /app/efs-mount
+# Note: /app/project will be mounted from EFS at runtime via task definition
+RUN mkdir -p /app/templates /app/.npm-cache
 
 # Set memory optimization environment variables
 ENV NODE_OPTIONS="--max-old-space-size=2048"
