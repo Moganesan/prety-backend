@@ -58,6 +58,14 @@ model Project {
   deploymentStatus ProjectStatus? // 'INITIALIZING', 'PENDING', 'RUNNING', 'STOPPED', 'FAILED', 'MODIFYING'
   publicUrl        String? // Public URL of deployed website
   
+  // EFS Backup fields
+  lastBackupAt     DateTime? @map("last_backup_at")
+  backupStatus     String?   @map("backup_status") @db.VarChar(20)
+  backupS3Key      String?   @map("backup_s3_key") @db.VarChar(255)
+  lastRestoreAt    DateTime? @map("last_restore_at")
+  restoreStatus    String?   @map("restore_status") @db.VarChar(20)
+  storagePath      String?   @map("storage_path") @db.VarChar(255)
+  
   // Relations
   modifications ProjectModification[]
   templateInfo  Template? @relation(fields: [template], references: [name])
