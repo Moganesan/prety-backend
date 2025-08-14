@@ -42,6 +42,38 @@ mkdir -p $PROJECT_DIR
 chown -R prettyai:prettyai $PROJECT_DIR
 chmod -R 755 $PROJECT_DIR
 
+# Generate dynamic nginx configuration
+cat > /etc/nginx/http.d/default.conf << EOF
+# Production server - serve static files from build
+server {
+    listen 80;
+    server_name _;
+    
+    # Serve static files from production build
+    location / {
+        root $PROJECT_DIR/template/dist;
+        try_files \$uri \$uri/ /index.html;
+        
+        # Cache static assets
+        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+    }
+    
+    # Proxy API requests to the IDE API server
+    location /api/ {
+        proxy_pass http://localhost:8080;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+}
+EOF
+
+echo "✅ Generated nginx configuration for project: $PROJECT_DIR"
+
 cd $PROJECT_DIR
 
 # Download template from S3
