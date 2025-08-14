@@ -236,6 +236,27 @@ fi
     echo "✅ HTTP API server started (PID: $API_SERVER_PID)"
     echo "🔌 IDE API accessible on port $API_PORT"
     
+    # Wait for IDE API server to be ready
+    echo "⏳ Waiting for IDE API server to be ready..."
+    for i in {1..10}; do
+        if curl -f http://localhost:$API_PORT/health > /dev/null 2>&1; then
+            echo "✅ IDE API server is running on port $API_PORT"
+            break
+        fi
+        echo "⏳ Waiting for IDE API server... (attempt $i/10)"
+        sleep 2
+    done
+    
+    # Test IDE API endpoint
+    echo "🧪 Testing IDE API endpoint..."
+    if curl -f "http://localhost:$API_PORT/api/ide/files?directory=" > /dev/null 2>&1; then
+        echo "✅ IDE API endpoint is working"
+    else
+        echo "❌ IDE API endpoint test failed"
+        echo "📋 Testing direct access to IDE API server..."
+        curl -v "http://localhost:$API_PORT/api/ide/files?directory=" || echo "Direct access failed"
+    fi
+    
     # Call webhook to notify backend that container is ready
     echo "📡 Attempting to notify backend via webhook..."
     

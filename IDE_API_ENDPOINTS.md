@@ -259,7 +259,7 @@ location /api/ {
 ### Directory Structure
 
 ```
-/app/project/
+/app/project/projects/PROJECT_ID/
 ├── template/          # Project source code
 │   ├── src/
 │   ├── package.json
@@ -278,7 +278,7 @@ location /api/ {
 
 ### Production Mode
 
-- **Static Files**: Nginx serves optimized build from `/dist`
+- **Static Files**: Nginx serves optimized build from `/app/project/projects/PROJECT_ID/template/dist`
 - **Caching**: Static assets cached for performance
 - **API Proxy**: Nginx proxies `/api/*` requests to IDE API server
 

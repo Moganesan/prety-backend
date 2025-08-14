@@ -55,7 +55,19 @@ class IDEAPIServer {
     try {
       const { directory = '' } = req.query;
 
-      const fullPath = path.join('/app/project', 'template', directory);
+      // Get project ID from environment variable
+      const projectId = process.env.PROJECT_ID;
+      console.log(`📁 listFiles called with directory: "${directory}"`);
+      console.log(`📁 Project ID: ${projectId}`);
+
+      const fullPath = path.join(
+        '/app/project/projects',
+        projectId,
+        'template',
+        directory,
+      );
+      console.log(`📁 Full path: ${fullPath}`);
+
       const items = await fs.readdir(fullPath, { withFileTypes: true });
 
       const files = await Promise.all(
@@ -82,7 +94,13 @@ class IDEAPIServer {
     try {
       const { filePath } = req.query;
 
-      const fullPath = path.join('/app/project', 'template', filePath);
+      const projectId = process.env.PROJECT_ID;
+      const fullPath = path.join(
+        '/app/project/projects',
+        projectId,
+        'template',
+        filePath,
+      );
       const content = await fs.readFile(fullPath, 'utf8');
 
       res.json({ success: true, content, filePath });
@@ -95,7 +113,13 @@ class IDEAPIServer {
     try {
       const { filePath, content } = req.body;
 
-      const fullPath = path.join('/app/project', 'template', filePath);
+      const projectId = process.env.PROJECT_ID;
+      const fullPath = path.join(
+        '/app/project/projects',
+        projectId,
+        'template',
+        filePath,
+      );
       const dir = path.dirname(fullPath);
 
       // Ensure directory exists
@@ -117,7 +141,13 @@ class IDEAPIServer {
     try {
       const { filePath, isDirectory = false } = req.body;
 
-      const fullPath = path.join('/app/project', 'template', filePath);
+      const projectId = process.env.PROJECT_ID;
+      const fullPath = path.join(
+        '/app/project/projects',
+        projectId,
+        'template',
+        filePath,
+      );
 
       if (isDirectory) {
         await fs.mkdir(fullPath, { recursive: true });
@@ -137,7 +167,13 @@ class IDEAPIServer {
     try {
       const { filePath } = req.query;
 
-      const fullPath = path.join('/app/project', 'template', filePath);
+      const projectId = process.env.PROJECT_ID;
+      const fullPath = path.join(
+        '/app/project/projects',
+        projectId,
+        'template',
+        filePath,
+      );
       await fs.unlink(fullPath);
 
       res.json({ success: true, filePath });
@@ -150,7 +186,13 @@ class IDEAPIServer {
     try {
       const { command, cwd = '' } = req.body;
 
-      const workingDir = path.join('/app/project', 'template', cwd);
+      const projectId = process.env.PROJECT_ID;
+      const workingDir = path.join(
+        '/app/project/projects',
+        projectId,
+        'template',
+        cwd,
+      );
       const { stdout, stderr } = await execAsync(command, { cwd: workingDir });
 
       res.json({ success: true, stdout, stderr });
@@ -166,7 +208,8 @@ class IDEAPIServer {
 
   async buildProject(req, res) {
     try {
-      const workingDir = `/app/project/template`;
+      const projectId = process.env.PROJECT_ID;
+      const workingDir = `/app/project/projects/${projectId}/template`;
       const { stdout, stderr } = await execAsync('npm run build', {
         cwd: workingDir,
       });
@@ -184,7 +227,8 @@ class IDEAPIServer {
 
   async startDevServer(req, res) {
     try {
-      const workingDir = `/app/project/template`;
+      const projectId = process.env.PROJECT_ID;
+      const workingDir = `/app/project/projects/${projectId}/template`;
 
       // Start dev server in background with --no-open flag to prevent browser opening
       exec(
@@ -205,7 +249,8 @@ class IDEAPIServer {
 
   async stopDevServer(req, res) {
     try {
-      const workingDir = `/app/project/template`;
+      const projectId = process.env.PROJECT_ID;
+      const workingDir = `/app/project/projects/${projectId}/template`;
 
       // Kill dev server process
       await execAsync('pkill -f "npm run dev"', { cwd: workingDir });
@@ -218,7 +263,8 @@ class IDEAPIServer {
 
   async getProjectInfo(req, res) {
     try {
-      const workingDir = `/app/project/template`;
+      const projectId = process.env.PROJECT_ID;
+      const workingDir = `/app/project/projects/${projectId}/template`;
 
       // Check if project directory exists
       const projectExists = await fs
@@ -298,6 +344,13 @@ class IDEAPIServer {
   start() {
     this.app.listen(this.port, '0.0.0.0', () => {
       console.log(`🚀 IDE API server started on port ${this.port}`);
+      console.log(`📁 Project ID: ${process.env.PROJECT_ID || 'NOT SET'}`);
+      console.log(`🔗 Available endpoints:`);
+      console.log(`   - GET /api/ide/files`);
+      console.log(`   - GET /api/ide/files/read`);
+      console.log(`   - POST /api/ide/files/write`);
+      console.log(`   - POST /api/ide/command/run`);
+      console.log(`   - GET /health`);
     });
   }
 }
