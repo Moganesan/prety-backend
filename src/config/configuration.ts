@@ -48,6 +48,9 @@ export default () => ({
     // Route 53 configuration for domain assignment
     hostedZoneId: process.env.AWS_HOSTED_ZONE_ID,
     domainName: process.env.AWS_DOMAIN_NAME || 'prettyai.dev',
+    // EFS configuration for persistent storage
+    efsFileSystemId: process.env.AWS_EFS_FILE_SYSTEM_ID,
+    efsAccessPointId: process.env.AWS_EFS_ACCESS_POINT_ID,
     // Backend URL for project updates
     backendUrl: process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3001}`,
   },
@@ -58,5 +61,11 @@ export default () => ({
   template: {
     s3Bucket: process.env.TEMPLATE_S3_BUCKET,
     s3Key: process.env.TEMPLATE_S3_KEY,
+  },
+  efs: {
+    fileSystemId: process.env.AWS_EFS_FILE_SYSTEM_ID,
+    accessPointId: process.env.AWS_EFS_ACCESS_POINT_ID,
+    mountPath: process.env.EFS_MOUNT_PATH || '/app/efs-mount',
+    projectPath: process.env.EFS_PROJECT_PATH || '/app/project',
   },
 });

@@ -87,6 +87,12 @@ import { IDEModule } from './ide/ide.module';
         // Template S3 Configuration
         TEMPLATE_S3_BUCKET: Joi.string().required(),
         TEMPLATE_S3_KEY: Joi.string().required(),
+
+        // EFS Configuration
+        AWS_EFS_FILE_SYSTEM_ID: Joi.string().required(),
+        AWS_EFS_ACCESS_POINT_ID: Joi.string().optional(),
+        EFS_MOUNT_PATH: Joi.string().default('/app/efs-mount'),
+        EFS_PROJECT_PATH: Joi.string().default('/app/project'),
       }),
     }),
     MailerModule.forRootAsync({
