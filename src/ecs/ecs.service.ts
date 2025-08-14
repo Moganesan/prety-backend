@@ -13,6 +13,7 @@ import {
   ChangeResourceRecordSetsCommand,
 } from '@aws-sdk/client-route-53';
 
+
 import { PrismaService } from '../prisma/prisma.service';
 import { TemplatesService } from '../templates/templates.service';
 import {
@@ -77,7 +78,7 @@ export class ECSService {
         ProjectStatus.INITIALIZING,
       );
 
-      // 2. Launch ECS task
+      // 2. Launch ECS task (uses existing task definition with EFS)
       const taskResult = await this.runECSTask(config);
 
       // 3. Update project with task information
@@ -345,10 +346,6 @@ export class ECSService {
                 name: 'PROMPT',
                 value: config.prompt,
               },
-              // PORT environment variable removed - using fixed ports now
-              // Development: 5173 (internal), 3000 (nginx proxy)
-              // Production: 80 (nginx serves static files)
-              // API: 8080 (IDE API server)
               {
                 name: 'ANTHROPIC_API_KEY',
                 value: this.configService.get('anthropic.apiKey') || '',
@@ -539,8 +536,8 @@ export class ECSService {
       const command = new ExecuteCommandCommand({
         cluster: this.clusterName,
         task: taskArn,
-        container: 'project-container',
-        command: `/bin/bash -c "cd /app/projects/${projectId}/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build && serve -s dist -l 3000 &"`,
+        container: 'vite-react-ts',
+        command: `/bin/bash -c "cd /app/project/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build && npm run dev -- --host 0.0.0.0 --port 3000 &"`,
         interactive: false,
       });
 
@@ -578,11 +575,11 @@ export class ECSService {
       }
 
       // 2. Build the restart command
-      let restartCommand = `/bin/bash -c "cd /app/projects/${projectId}/template && npm run dev -- --host 0.0.0.0 --port 3000 &"`;
+      let restartCommand = `/bin/bash -c "cd /app/project/template && npm run dev -- --host 0.0.0.0 --port 3000 &"`;
 
       // 3. If modification is provided, include it in the command
       if (modificationPrompt) {
-        restartCommand = `/bin/bash -c "cd /app/projects/${projectId}/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build && npm run dev -- --host 0.0.0.0 --port 3000 &"`;
+        restartCommand = `/bin/bash -c "cd /app/project/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build && npm run dev -- --host 0.0.0.0 --port 3000 &"`;
       }
 
       // 4. Execute restart command in existing container
