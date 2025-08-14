@@ -25,8 +25,10 @@
   },
   "dependencies": {
     "@aws-sdk/client-ecs": "^3.0.0",
+    "@aws-sdk/client-efs": "^3.864.0",
     "@aws-sdk/client-elastic-load-balancing-v2": "^3.864.0",
     "@aws-sdk/client-route-53": "^3.864.0",
+    "@aws-sdk/client-s3": "^3.864.0",
     "@graphql-yoga/graphiql": "^4.4.0",
     "@nestjs-modules/mailer": "^2.0.2",
     "@nestjs/apollo": "^13.1.0",
