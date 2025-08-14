@@ -32,9 +32,16 @@ echo "CLI Tool S3: s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY"
 echo "Prompt: $PROMPT"
 echo "Ports: Dev=$DEV_PORT, Nginx Prod=$NGINX_PROD_PORT, API=$API_PORT"
 
-# Create project directory (container is dedicated to this project)
-PROJECT_DIR="/app/project"
+# EFS is mounted automatically by ECS task definition at /app/project
+# Create project-specific directory for isolation
+PROJECT_DIR="/app/project/projects/$PROJECT_ID"
+echo "📁 Project directory: $PROJECT_DIR (isolated in EFS)"
+
+# Create project-specific directory and set permissions
 mkdir -p $PROJECT_DIR
+chown -R prettyai:prettyai $PROJECT_DIR
+chmod -R 755 $PROJECT_DIR
+
 cd $PROJECT_DIR
 
 # Download template from S3
@@ -70,8 +77,6 @@ npm install
 echo "🔨 Building CLI tool..."
 npm run build
 
-# No global link; use npx for CLI tool
-
 # Clean up downloaded files
 rm -f /app/cli-tool.zip
 rm -f $PROJECT_DIR/template.zip
@@ -80,9 +85,9 @@ rm -f $PROJECT_DIR/template.zip
 cd $PROJECT_DIR/template
 
 # Run the CLI tool with the prompt using npx
-echo "🤖 Running CLI tool with prompt..."
-echo "Creating new project with: $PROMPT"
-npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
+# echo "🤖 Running CLI tool with prompt..."
+# echo "Creating new project with: $PROMPT"
+# npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
 
 # Create repo
 echo "🌐 Creating GitHub repository..."

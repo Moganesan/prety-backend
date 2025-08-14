@@ -14,7 +14,8 @@ RUN apk add --no-cache \
     jq \
     nginx \
     net-tools \
-    iproute2
+    iproute2 \
+    nfs-utils
 
 # Set working directory
 WORKDIR /app
@@ -24,7 +25,8 @@ RUN addgroup -g 1001 -S prettyai
 RUN adduser -S prettyai -u 1001
 
 # Create directories for project and templates
-RUN mkdir -p /app/project /app/templates /app/.npm-cache
+# Note: /app/project will be mounted from EFS at runtime
+RUN mkdir -p /app/project /app/templates /app/.npm-cache /app/efs-mount
 
 # Set memory optimization environment variables
 ENV NODE_OPTIONS="--max-old-space-size=2048"
@@ -55,7 +57,7 @@ RUN chown -R prettyai:prettyai /app
 # Ensure nginx directories have proper permissions for root user
 RUN chown -R root:root /etc/nginx /var/log/nginx
 
-# Keep root user for nginx operations
+# Keep root user for EFS and nginx operations
 # USER prettyai
 
 # Expose ports
