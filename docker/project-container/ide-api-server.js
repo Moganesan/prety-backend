@@ -10,6 +10,100 @@ class IDEAPIServer {
   constructor(port = 8080) {
     this.app = express();
     this.port = port;
+    
+    // Define files and folders to ignore
+    this.ignoredPatterns = [
+      // Dependencies and build artifacts
+      'node_modules',
+      'node_modules/',
+      'dist',
+      'dist/',
+      'build',
+      'build/',
+      '.next',
+      '.next/',
+      'out',
+      'out/',
+      'coverage',
+      'coverage/',
+      '.nyc_output',
+      '.nyc_output/',
+      
+      // Environment and config files
+      '.env',
+      '.env.local',
+      '.env.development',
+      '.env.development.local',
+      '.env.test',
+      '.env.test.local',
+      '.env.production',
+      '.env.production.local',
+      '.env.staging',
+      
+      // System files
+      '.DS_Store',
+      'Thumbs.db',
+      '.git',
+      '.git/',
+      '.gitignore',
+      '.gitattributes',
+      
+      // IDE and editor files
+      '.vscode',
+      '.vscode/',
+      '.idea',
+      '.idea/',
+      '*.swp',
+      '*.swo',
+      '*~',
+      
+      // Logs and temporary files
+      '*.log',
+      'npm-debug.log*',
+      'yarn-debug.log*',
+      'yarn-error.log*',
+      'lerna-debug.log*',
+      '.temp',
+      '.temp/',
+      '.tmp',
+      '.tmp/',
+      
+      // Package manager files
+      'package-lock.json',
+      'yarn.lock',
+      'pnpm-lock.yaml',
+      
+      // Runtime files
+      '*.pid',
+      '*.seed',
+      '*.pid.lock',
+      
+      // OS generated files
+      '.Spotlight-V100',
+      '.Trashes',
+      'ehthumbs.db',
+      
+      // Cache directories
+      '.cache',
+      '.cache/',
+      '.parcel-cache',
+      '.parcel-cache/',
+      '.eslintcache',
+      
+      // TypeScript
+      '*.tsbuildinfo',
+      
+      // Testing
+      '.jest',
+      '.jest/',
+      
+      // Misc
+      '.vercel',
+      '.vercel/',
+      '.netlify',
+      '.netlify/'
+    ];
+    
     this.setupMiddleware();
     this.setupRoutes();
   }
@@ -53,27 +147,43 @@ class IDEAPIServer {
 
   async listFiles(req, res) {
     try {
-      const { directory = '' } = req.query;
+      const { directory = '', tree = false } = req.query;
 
       // Get project ID from environment variable
       const projectId = process.env.PROJECT_ID;
-      console.log(`📁 listFiles called with directory: "${directory}"`);
+      console.log(`📁 listFiles called with directory: "${directory}", tree: ${tree}`);
       console.log(`📁 Project ID: ${projectId}`);
 
-      const fullPath = path.join(
+      const basePath = path.join(
         '/app/project/projects',
         projectId,
         'template',
-        directory,
       );
+      
+      const fullPath = path.join(basePath, directory);
       console.log(`📁 Full path: ${fullPath}`);
 
+      // If tree is requested, build complete file tree
+      if (tree === 'true' || tree === true) {
+        const fileTree = await this.buildFileTree(basePath);
+        res.json({ success: true, files: fileTree });
+        return;
+      }
+
+      // Original flat structure for backward compatibility
       const items = await fs.readdir(fullPath, { withFileTypes: true });
 
       const files = await Promise.all(
         items.map(async (item) => {
-          const itemPath = path.join(fullPath, item.name);
-          const stats = await fs.stat(itemPath);
+          const itemPath = path.join(directory, item.name);
+          
+          // Check if this item should be ignored
+          if (this.shouldIgnore(itemPath)) {
+            return null;
+          }
+          
+          const fullItemPath = path.join(fullPath, item.name);
+          const stats = await fs.stat(fullItemPath);
           return {
             name: item.name,
             type: item.isDirectory() ? 'directory' : 'file',
@@ -84,10 +194,156 @@ class IDEAPIServer {
         }),
       );
 
-      res.json({ success: true, files });
+      // Filter out null values (ignored files)
+      const filteredFiles = files.filter(file => file !== null);
+
+      res.json({ success: true, files: filteredFiles });
     } catch (error) {
       res.status(500).json({ success: false, error: error.message });
     }
+  }
+
+  async buildFileTree(basePath, currentPath = '') {
+    try {
+      const fullPath = path.join(basePath, currentPath);
+      const items = await fs.readdir(fullPath, { withFileTypes: true });
+      
+      const fileNodes = [];
+
+      for (const item of items) {
+        const itemPath = path.join(currentPath, item.name);
+        const fullItemPath = path.join(fullPath, item.name);
+        
+        // Check if this item should be ignored
+        if (this.shouldIgnore(itemPath)) {
+          continue;
+        }
+        
+        const fileNode = {
+          name: item.name,
+          type: item.isDirectory() ? 'folder' : 'file',
+          path: itemPath,
+        };
+
+        // Add language for files
+        if (item.isFile()) {
+          const language = this.getLanguageFromExtension(item.name);
+          if (language) {
+            fileNode.language = language;
+          }
+        }
+
+        // Recursively build children for directories
+        if (item.isDirectory()) {
+          try {
+            const children = await this.buildFileTree(basePath, itemPath);
+            if (children.length > 0) {
+              fileNode.children = children;
+            }
+          } catch (error) {
+            console.log(`⚠️ Error reading directory ${itemPath}: ${error.message}`);
+            // Continue with other items even if one directory fails
+          }
+        }
+
+        fileNodes.push(fileNode);
+      }
+
+      // Sort: folders first, then files, both alphabetically
+      return fileNodes.sort((a, b) => {
+        if (a.type !== b.type) {
+          return a.type === 'folder' ? -1 : 1;
+        }
+        return a.name.localeCompare(b.name);
+      });
+    } catch (error) {
+      console.log(`⚠️ Error building file tree for ${currentPath}: ${error.message}`);
+      return [];
+    }
+  }
+
+  shouldIgnore(itemPath) {
+    // Check against our predefined ignore patterns
+    for (const pattern of this.ignoredPatterns) {
+      // Handle exact matches
+      if (itemPath === pattern || itemPath.endsWith('/' + pattern)) {
+        return true;
+      }
+      
+      // Handle wildcard patterns
+      if (pattern.includes('*')) {
+        const regexPattern = pattern
+          .replace(/\./g, '\\.')  // Escape dots
+          .replace(/\*/g, '.*')   // Convert * to .*
+          .replace(/\?/g, '.')    // Convert ? to .
+          .replace(/\//g, '\\/'); // Escape slashes
+        
+        const regex = new RegExp(regexPattern, 'i');
+        if (regex.test(itemPath)) {
+          return true;
+        }
+      }
+      
+      // Handle directory patterns (ending with /)
+      if (pattern.endsWith('/') && itemPath.startsWith(pattern)) {
+        return true;
+      }
+    }
+    
+    return false;
+  }
+
+  getLanguageFromExtension(filename) {
+    const ext = path.extname(filename).toLowerCase();
+    const languageMap = {
+      '.js': 'javascript',
+      '.jsx': 'javascript',
+      '.ts': 'typescript',
+      '.tsx': 'typescript',
+      '.json': 'json',
+      '.html': 'html',
+      '.htm': 'html',
+      '.css': 'css',
+      '.scss': 'scss',
+      '.sass': 'sass',
+      '.less': 'less',
+      '.vue': 'vue',
+      '.py': 'python',
+      '.java': 'java',
+      '.cpp': 'cpp',
+      '.c': 'c',
+      '.cs': 'csharp',
+      '.php': 'php',
+      '.rb': 'ruby',
+      '.go': 'go',
+      '.rs': 'rust',
+      '.swift': 'swift',
+      '.kt': 'kotlin',
+      '.scala': 'scala',
+      '.sql': 'sql',
+      '.md': 'markdown',
+      '.txt': 'text',
+      '.xml': 'xml',
+      '.yaml': 'yaml',
+      '.yml': 'yaml',
+      '.toml': 'toml',
+      '.ini': 'ini',
+      '.conf': 'conf',
+      '.sh': 'bash',
+      '.bash': 'bash',
+      '.zsh': 'bash',
+      '.fish': 'bash',
+      '.ps1': 'powershell',
+      '.bat': 'batch',
+      '.cmd': 'batch',
+      '.dockerfile': 'dockerfile',
+      '.gitignore': 'gitignore',
+      '.env': 'env',
+      '.lock': 'lock',
+      '.log': 'log',
+    };
+    
+    return languageMap[ext] || null;
   }
 
   async readFile(req, res) {
@@ -112,6 +368,15 @@ class IDEAPIServer {
   async writeFile(req, res) {
     try {
       const { filePath, content } = req.body;
+
+      // Check if the file should be ignored (protected from modification)
+      if (this.shouldIgnore(filePath)) {
+        return res.status(403).json({ 
+          success: false, 
+          error: 'Cannot modify protected file or directory',
+          filePath 
+        });
+      }
 
       const projectId = process.env.PROJECT_ID;
       const fullPath = path.join(
@@ -166,6 +431,15 @@ class IDEAPIServer {
   async deleteFile(req, res) {
     try {
       const { filePath } = req.query;
+
+      // Check if the file should be ignored (protected from deletion)
+      if (this.shouldIgnore(filePath)) {
+        return res.status(403).json({ 
+          success: false, 
+          error: 'Cannot delete protected file or directory',
+          filePath 
+        });
+      }
 
       const projectId = process.env.PROJECT_ID;
       const fullPath = path.join(
