@@ -19,7 +19,7 @@ import { TemplatesService } from '../templates/templates.service';
 import {
   ECSContainerConfig,
   ECSContainerResult,
-  ContainerStatus,
+  ProjectDeploymentStatus,
 } from './entities/ecs-container.entity';
 import { ProjectModification } from './entities/project-modification.entity';
 import { ProjectStatus } from '@prisma/client';
@@ -166,7 +166,7 @@ export class ECSService {
   /**
    * Get container status
    */
-  async getContainerStatus(projectId: string): Promise<ContainerStatus | null> {
+  async getContainerStatus(projectId: string): Promise<ProjectDeploymentStatus | null> {
     try {
       const project = await this.prisma.project.findUnique({
         where: { id: projectId },
@@ -218,7 +218,7 @@ export class ECSService {
   /**
    * List all active containers
    */
-  async listActiveContainers(): Promise<ContainerStatus[]> {
+  async listActiveContainers(): Promise<ProjectDeploymentStatus[]> {
     try {
       const command = new ListTasksCommand({
         cluster: this.clusterName,

@@ -22,7 +22,7 @@ export class ECSContainerResult {
 }
 
 @ObjectType()
-export class ContainerStatus {
+export class ProjectDeploymentStatus {
   @Field()
   projectId: string;
 
