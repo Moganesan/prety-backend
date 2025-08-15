@@ -73,7 +73,7 @@ type ModifyProjectResult {
   publicUrl: String
 }
 
-type ContainerStatus {
+type ProjectDeploymentStatus {
   projectId: String!
   taskArn: String!
   status: String!
@@ -93,6 +93,58 @@ type ProjectModification {
   changesSummary: String
 }
 
+type IDEContainerStatus {
+  projectId: String!
+  status: String!
+  publicUrl: String
+  taskArn: String
+  serviceName: String
+  clusterName: String
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type FileInfo {
+  name: String!
+  type: String!
+  path: String
+  language: String
+  children: [FileInfo!]
+}
+
+type CommandResult {
+  stdout: String!
+  stderr: String!
+  success: Boolean!
+}
+
+type ProjectUrls {
+  production: String!
+  development: String!
+  api: String!
+}
+
+type DevServerStatus {
+  isRunning: Boolean!
+  port: Float
+  url: String
+  pid: Float
+}
+
+type ProjectInfo {
+  name: String!
+  type: String!
+  description: String
+  framework: String!
+  version: String!
+  dependencies: [String!]!
+  scripts: [String!]!
+  packageManager: String!
+  nodeVersion: String!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
 type Query {
   health: String!
   verifyEmail(token: String!): VerifyEmail!
@@ -106,8 +158,14 @@ type Query {
   searchTemplates(query: String!): [Template!]!
   getProject(projectId: String!): Project
   getMyProjects: [Project!]!
-  getProjectStatus(projectId: String!): ContainerStatus
+  getProjectStatus(projectId: String!): ProjectDeploymentStatus
   getProjectModificationHistory(projectId: String!): [ProjectModification!]!
+  getContainerStatus(projectId: String!): IDEContainerStatus!
+  listFiles(projectId: String!, directory: String! = "", tree: Boolean! = false): [FileInfo!]!
+  readFile(projectId: String!, filePath: String!): String!
+  getProjectUrls(projectId: String!): ProjectUrls!
+  getDevServerStatus(projectId: String!): DevServerStatus!
+  getProjectInfo(projectId: String!): ProjectInfo!
 }
 
 type Mutation {
@@ -120,7 +178,14 @@ type Mutation {
   modifyProject(projectId: String!, data: ModifyProjectInput!): ModifyProjectResult!
   updateProject(projectId: String!, data: UpdateProjectInput!): Project!
   deleteProject(projectId: String!): Boolean!
-  restartProject(projectId: String!): ContainerStatus!
+  restartProject(projectId: String!): ProjectDeploymentStatus!
+  writeFile(input: WriteFileInput!): Boolean!
+  createFile(input: CreateFileInput!): Boolean!
+  deleteFile(input: DeleteFileInput!): Boolean!
+  runCommand(input: RunCommandInput!): CommandResult!
+  buildProject(projectId: String!): CommandResult!
+  startDevServer(projectId: String!): Boolean!
+  stopDevServer(projectId: String!): Boolean!
 }
 
 input LoginInput {
@@ -164,4 +229,27 @@ input UpdateProjectInput {
   name: String
   description: String
   isPublic: Boolean
+}
+
+input WriteFileInput {
+  projectId: String!
+  filePath: String!
+  content: String!
+}
+
+input CreateFileInput {
+  projectId: String!
+  filePath: String!
+  isDirectory: Boolean! = false
+}
+
+input DeleteFileInput {
+  projectId: String!
+  filePath: String!
+}
+
+input RunCommandInput {
+  projectId: String!
+  command: String!
+  cwd: String! = ""
 }
