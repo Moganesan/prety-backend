@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import axios, { AxiosResponse } from 'axios';
 
 @Injectable()
 export class IDEService {
@@ -54,19 +55,21 @@ export class IDEService {
       // nginx proxies /api/* requests to the IDE API server on port 8080
       const url = `${container.publicUrl}/api${endpoint}`;
 
-      const response = await fetch(url, {
-        method,
+      const config = {
+        method: method.toLowerCase(),
+        url,
         headers: {
           'Content-Type': 'application/json',
         },
-        body: body ? JSON.stringify(body) : undefined,
-      });
+        ...(body && { data: body }),
+      };
 
-      if (!response.ok) {
+      const response: AxiosResponse = await axios(config);
+
+      if (response.status < 200 || response.status >= 300) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-
-      return await response.json();
+      return response.data;
     } catch (error) {
       this.logger.error(`Container request failed for project ${projectId}:`, error);
       throw error;
@@ -74,8 +77,8 @@ export class IDEService {
   }
 
   // REST API Methods
-  async listFiles(projectId: string, directory: string = '') {
-    const endpoint = `/ide/files?directory=${encodeURIComponent(directory)}`;
+  async listFiles(projectId: string, directory: string = '', tree: boolean = false) {
+    const endpoint = `/ide/files?directory=${encodeURIComponent(directory)}&tree=${tree}`;
     return this.makeContainerRequest(projectId, endpoint);
   }
 
