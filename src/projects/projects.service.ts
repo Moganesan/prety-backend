@@ -203,15 +203,12 @@ export class ProjectsService {
       throw new Error('Project not found or access denied');
     }
 
-    // 2. Get container status
-    const containerStatus = await this.ecsService.getContainerStatus(projectId);
-
     return {
       projectId,
-      deploymentStatus: project.deploymentStatus,
-      containerStatus: containerStatus?.status || 'UNKNOWN',
+      taskArn: project.taskArn,
+      status: project.deploymentStatus,
       publicUrl: project.publicUrl,
-      lastUpdated: containerStatus?.lastUpdated || project.updatedAt,
+      lastUpdated: project.updatedAt,
     };
   }
 

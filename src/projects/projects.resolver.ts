@@ -8,7 +8,7 @@ import { CreateProjectInput } from './dto/create-project.input';
 import { ModifyProjectInput } from './dto/modify-project.input';
 import { UpdateProjectInput } from './dto/update-project.input';
 import { CreateProjectResult, ModifyProjectResult, Project } from './entities/project.entity';
-import { ContainerStatus } from '../ecs/entities/ecs-container.entity';
+import { ProjectDeploymentStatus } from '../ecs/entities/ecs-container.entity';
 import { ProjectModification } from '../ecs/entities/project-modification.entity';
 
 @Resolver(() => Project)
@@ -68,7 +68,7 @@ export class ProjectsResolver {
     return this.projectsService.deleteProject(user.id, projectId);
   }
 
-  @Query(() => ContainerStatus, { nullable: true })
+  @Query(() => ProjectDeploymentStatus, { nullable: true })
   @UseGuards(AuthGuard)
   async getProjectStatus(
     @Args('projectId') projectId: string,
@@ -77,7 +77,7 @@ export class ProjectsResolver {
     return this.projectsService.getProjectStatus(user.id, projectId);
   }
 
-  @Mutation(() => ContainerStatus)
+  @Mutation(() => ProjectDeploymentStatus)
   @UseGuards(AuthGuard)
   async restartProject(
     @Args('projectId') projectId: string,
