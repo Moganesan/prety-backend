@@ -53,6 +53,7 @@ type Project {
   clusterName: String
   deploymentStatus: String
   publicUrl: String
+  previewUrl: String
   createdAt: DateTime!
   updatedAt: DateTime!
 }

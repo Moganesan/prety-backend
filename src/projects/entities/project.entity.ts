@@ -50,6 +50,9 @@ export class Project {
   @Field({ nullable: true })
   publicUrl?: string;
 
+  @Field({ nullable: true })
+  previewUrl?: string;
+
   @Field()
   createdAt: Date;
 
