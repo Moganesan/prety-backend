@@ -22,7 +22,7 @@ import {
   ProjectDeploymentStatus,
 } from './entities/ecs-container.entity';
 import { ProjectModification } from './entities/project-modification.entity';
-import { ProjectStatus } from '@prisma/client';
+import { Project, ProjectStatus } from '@prisma/client';
 
 @Injectable()
 export class ECSService {
@@ -866,7 +866,7 @@ export class ECSService {
       }
 
       // Update project with status information
-      const updateData: any = {
+      const updateData: Partial<Project> = {
         deploymentStatus: ProjectStatus.RUNNING, // Always set to RUNNING when container is ready
         updatedAt: new Date(),
       };
@@ -879,7 +879,9 @@ export class ECSService {
       // Add public IP if available
       if (webhookData.publicIp) {
         updateData.publicUrl = `http://${webhookData.publicIp}:80`; // Use nginx reverse proxy port
+        updateData.previewUrl = `http://${webhookData.publicIp}:3000`;
       }
+
 
       await this.prisma.project.update({
         where: { id: webhookData.projectId },
