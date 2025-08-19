@@ -122,6 +122,38 @@ import { IDEModule } from './ide/ide.module';
       playground: true,
       introspection: true,
       context: ({ req, res }) => ({ req, res }),
+      formatError: (error) => {
+        // Log GraphQL errors
+        console.error('GraphQL Error:', {
+          message: error.message,
+          locations: error.locations,
+          path: error.path,
+          extensions: error.extensions,
+        });
+        return error;
+      },
+      // Enable Apollo's built-in logging
+      logger: console,
+      // Log all requests
+      plugins: [
+        {
+          requestDidStart: async (requestContext) => {
+            const { request, operationName } = requestContext;
+            console.log(`📥 GraphQL Request: ${operationName || 'Anonymous'} - ${request.query?.substring(0, 100)}...`);
+            return {
+              willSendResponse: async (requestContext) => {
+                const { response } = requestContext;
+                const responseBody = response.body as any;
+                if (responseBody.errors) {
+                  console.error(`❌ GraphQL Errors in ${operationName}:`, responseBody.errors);
+                } else {
+                  console.log(`✅ GraphQL Response: ${operationName || 'Anonymous'}`);
+                }
+              },
+            };
+          },
+        },
+      ],
     }),
     AuthModule,
     ECSModule,

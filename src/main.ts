@@ -17,6 +17,19 @@ async function bootstrap() {
   app.use(cookieParser(configService.get('cookie.secret')));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
+  // Simple request logging middleware
+  app.use((req, res, next) => {
+    const start = Date.now();
+    console.log(`📥 ${req.method} ${req.url} - ${req.headers['user-agent']?.substring(0, 50) || 'Unknown'}`);
+    
+    res.on('finish', () => {
+      const duration = Date.now() - start;
+      console.log(`📤 ${req.method} ${req.url} - ${res.statusCode} - ${duration}ms`);
+    });
+    
+    next();
+  });
+
   app.enableCors({
     credentials: true,
     origin: [
