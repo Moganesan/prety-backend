@@ -448,7 +448,17 @@ class IDEAPIServer {
         'template',
         filePath,
       );
-      await fs.unlink(fullPath);
+
+      // Check if the path exists
+      const stats = await fs.stat(fullPath);
+      
+      if (stats.isDirectory()) {
+        // Delete directory recursively
+        await fs.rmdir(fullPath, { recursive: true });
+      } else {
+        // Delete file
+        await fs.unlink(fullPath);
+      }
 
       res.json({ success: true, filePath });
     } catch (error) {
