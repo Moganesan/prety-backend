@@ -146,6 +146,14 @@ type ProjectInfo {
   updatedAt: DateTime!
 }
 
+type RenameResult {
+  success: Boolean!
+  oldPath: String!
+  newPath: String!
+  itemType: String!
+  message: String!
+}
+
 type Query {
   health: String!
   verifyEmail(token: String!): VerifyEmail!
@@ -183,6 +191,7 @@ type Mutation {
   writeFile(input: WriteFileInput!): Boolean!
   createFile(input: CreateFileInput!): Boolean!
   deleteFile(input: DeleteFileInput!): Boolean!
+  renameFile(input: RenameFileInput!): RenameResult!
   runCommand(input: RunCommandInput!): CommandResult!
   buildProject(projectId: String!): CommandResult!
   startDevServer(projectId: String!): Boolean!
@@ -247,6 +256,12 @@ input CreateFileInput {
 input DeleteFileInput {
   projectId: String!
   filePath: String!
+}
+
+input RenameFileInput {
+  projectId: String!
+  oldPath: String!
+  newPath: String!
 }
 
 input RunCommandInput {

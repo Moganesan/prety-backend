@@ -7,10 +7,12 @@ import { CommandResult } from './entities/command-result.entity';
 import { ProjectUrls } from './entities/project-urls.entity';
 import { DevServerStatus } from './entities/dev-server-status.entity';
 import { ProjectInfo } from './entities/project-info.entity';
+import { RenameResult } from './entities/rename-result.entity';
 import { WriteFileInput } from './dto/write-file.input';
 import { CreateFileInput } from './dto/create-file.input';
 import { RunCommandInput } from './dto/run-command.input';
 import { DeleteFileInput } from './dto/delete-file.input';
+import { RenameFileInput } from './dto/rename-file.input';
 import { AuthGuard } from '@/auth/guards/auth.guard';
 import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 
@@ -63,6 +65,12 @@ export class IDEResolver {
   async deleteFile(@Args('input') input: DeleteFileInput): Promise<boolean> {
     await this.ideService.deleteFile(input.projectId, input.filePath);
     return true;
+  }
+
+  @Mutation(() => RenameResult)
+  @UseGuards(AuthGuard)
+  async renameFile(@Args('input') input: RenameFileInput): Promise<RenameResult> {
+    return this.ideService.renameFile(input.projectId, input.oldPath, input.newPath);
   }
 
   @Mutation(() => CommandResult)

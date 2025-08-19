@@ -105,6 +105,19 @@ export class IDEService {
     return this.makeContainerRequest(projectId, endpoint, 'DELETE');
   }
 
+  async renameFile(projectId: string, oldPath: string, newPath: string) {
+    const endpoint = `/ide/files/rename`;
+    const body = { oldPath, newPath };
+    const result = await this.makeContainerRequest(projectId, endpoint, 'POST', body);
+    return {
+      success: result.success,
+      oldPath: result.oldPath,
+      newPath: result.newPath,
+      itemType: result.itemType || 'file',
+      message: result.message
+    };
+  }
+
   async runCommand(projectId: string, command: string, cwd: string = '') {
     const endpoint = `/ide/command/run`;
     const body = { command, cwd };
