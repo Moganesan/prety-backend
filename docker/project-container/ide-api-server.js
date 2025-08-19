@@ -119,6 +119,7 @@ class IDEAPIServer {
     this.app.get('/api/ide/files/read', this.readFile.bind(this));
     this.app.post('/api/ide/files/write', this.writeFile.bind(this));
     this.app.post('/api/ide/files/create', this.createFile.bind(this));
+    this.app.post('/api/ide/files/rename', this.renameFile.bind(this));
     this.app.delete('/api/ide/files/delete', this.deleteFile.bind(this));
 
     // Command execution
@@ -466,6 +467,99 @@ class IDEAPIServer {
     }
   }
 
+  async renameFile(req, res) {
+    try {
+      const { oldPath, newPath } = req.body;
+
+      // Validate input
+      if (!oldPath || !newPath) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Both oldPath and newPath are required' 
+        });
+      }
+
+      // Check if the old file should be ignored (protected from modification)
+      if (this.shouldIgnore(oldPath)) {
+        return res.status(403).json({ 
+          success: false, 
+          error: 'Cannot rename protected file or directory',
+          oldPath 
+        });
+      }
+
+      // Check if the new path should be ignored (protected from creation)
+      if (this.shouldIgnore(newPath)) {
+        return res.status(403).json({ 
+          success: false, 
+          error: 'Cannot rename to protected file or directory',
+          newPath 
+        });
+      }
+
+      const projectId = process.env.PROJECT_ID;
+      const oldFullPath = path.join(
+        '/app/project/projects',
+        projectId,
+        'template',
+        oldPath,
+      );
+      const newFullPath = path.join(
+        '/app/project/projects',
+        projectId,
+        'template',
+        newPath,
+      );
+
+      // Check if old file/directory exists and get its stats
+      let oldStats;
+      try {
+        oldStats = await fs.stat(oldFullPath);
+      } catch (error) {
+        return res.status(404).json({ 
+          success: false, 
+          error: 'Source file or directory does not exist',
+          oldPath 
+        });
+      }
+
+      // Check if new path already exists
+      try {
+        await fs.access(newFullPath);
+        return res.status(409).json({ 
+          success: false, 
+          error: 'Destination file or directory already exists',
+          newPath 
+        });
+      } catch (error) {
+        // File doesn't exist, which is what we want
+      }
+
+      // Ensure the destination directory exists
+      const newDir = path.dirname(newFullPath);
+      await fs.mkdir(newDir, { recursive: true });
+
+      // Rename the file or directory
+      await fs.rename(oldFullPath, newFullPath);
+
+      // Determine if it was a file or directory and log accordingly
+      const isDirectory = oldStats.isDirectory();
+      const itemType = isDirectory ? 'Directory' : 'File';
+      
+      console.log(`📝 ${itemType} renamed: ${oldPath} -> ${newPath}`);
+
+      res.json({ 
+        success: true, 
+        oldPath, 
+        newPath,
+        itemType: isDirectory ? 'directory' : 'file',
+        message: `${itemType} renamed successfully`
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  }
+
   async runCommand(req, res) {
     try {
       const { command, cwd = '' } = req.body;
@@ -633,6 +727,9 @@ class IDEAPIServer {
       console.log(`   - GET /api/ide/files`);
       console.log(`   - GET /api/ide/files/read`);
       console.log(`   - POST /api/ide/files/write`);
+      console.log(`   - POST /api/ide/files/create`);
+      console.log(`   - POST /api/ide/files/rename`);
+      console.log(`   - DELETE /api/ide/files/delete`);
       console.log(`   - POST /api/ide/command/run`);
       console.log(`   - GET /health`);
     });
