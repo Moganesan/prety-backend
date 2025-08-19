@@ -419,7 +419,7 @@ class IDEAPIServer {
       } else {
         const dir = path.dirname(fullPath);
         await fs.mkdir(dir, { recursive: true });
-        await fs.writeFile(fullPath, '', 'utf8');
+        await fs.writeFile(fullPath, '// Write something pretty here', 'utf8');
       }
 
       res.json({ success: true, filePath });
