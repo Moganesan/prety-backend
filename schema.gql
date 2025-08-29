@@ -114,7 +114,8 @@ scalar JSON
 
 enum AIResponseType {
   TOOL_CALL
-  TEXT
+  GENERATION
+  COMPLETION
 }
 
 type IDEContainerStatus {
