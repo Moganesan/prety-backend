@@ -36,8 +36,8 @@ export class AuthController {
         { expiresIn: '30d', algorithm: 'RS256' },
       );
       res.cookie('auth', accessToken, {
-        httpOnly: true,
-        secure: true,
+        httpOnly: false,
+        secure: false,
         path: '/',
         maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
         domain: this.configService.get('domain'),
@@ -56,8 +56,8 @@ export class AuthController {
     );
 
     res.cookie('auth', accessToken, {
-      httpOnly: true,
-      secure: true,
+      httpOnly: false,
+      secure: false,
       path: '/',
       maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
       domain: this.configService.get('domain'),
