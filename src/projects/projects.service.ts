@@ -28,6 +28,15 @@ export class ProjectsService {
       },
     });
 
+    // 1a. Record the user's prompt as a chat entry
+    await this.prisma.userChat.create({
+      data: {
+        userId,
+        prompt: data.prompt,
+        projectId: project.id,
+      },
+    });
+
     // 2. Create container with Route 53 domain assignment
     const containerResult = await this.ecsService.createContainer({
       projectId: project.id,
@@ -82,6 +91,15 @@ export class ProjectsService {
     try {
       // 3. Modify the project using the existing container
       const containerResult = await this.ecsService.modifyProject(projectId, data.modificationPrompt);
+
+      // 3a. Record the modification prompt as a chat entry
+      await this.prisma.userChat.create({
+        data: {
+          userId,
+          prompt: data.modificationPrompt,
+          projectId: projectId,
+        },
+      });
 
       // 4. Update project status to running
       await this.prisma.project.update({
