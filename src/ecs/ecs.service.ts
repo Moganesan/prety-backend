@@ -538,7 +538,7 @@ export class ECSService {
         cluster: this.clusterName,
         task: taskArn,
         container: 'vite-react-ts',
-        command: `/bin/bash -c "cd /app/project/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build && npm run dev -- --host 0.0.0.0 --port 3000 &"`,
+        command: `/bin/bash -c "cd /app/project/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build"`,
         interactive: false,
       });
 
