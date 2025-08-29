@@ -10,6 +10,7 @@ import { UpdateProjectInput } from './dto/update-project.input';
 import { CreateProjectResult, ModifyProjectResult, Project } from './entities/project.entity';
 import { ProjectDeploymentStatus } from '../ecs/entities/ecs-container.entity';
 import { ProjectModification } from '../ecs/entities/project-modification.entity';
+import { AIGeneration } from '../ecs/entities/ai-generation.entity';
 
 @Resolver(() => Project)
 export class ProjectsResolver {
@@ -93,5 +94,14 @@ export class ProjectsResolver {
     @CurrentUser() user: UserContext,
   ): Promise<ProjectModification[]> {
     return this.projectsService.getModificationHistory(user.id, projectId);
+  }
+
+  @Query(() => [AIGeneration])
+  @UseGuards(AuthGuard)
+  async getProjectAIGenerations(
+    @Args('projectId') projectId: string,
+    @CurrentUser() user: UserContext,
+  ): Promise<AIGeneration[]> {
+    return this.projectsService.getProjectAIGenerations(user.id, projectId);
   }
 }

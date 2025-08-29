@@ -126,19 +126,19 @@ model Build {
 
 model AIGeneration {
   id           String         @id @default(cuid())
-  chatId       String?
   response     Json
   model        String // gpt-4, claude, etc.
   projectId    String
   project      Project        @relation(fields: [projectId], references: [id])
   userId       String
   user         User           @relation(fields: [userId], references: [id])
-  chat         UserChat?      @relation(fields: [chatId], references: [id])
   createdAt    DateTime       @default(now())
   inputTokens  Int?           @map("input_tokens")
   outputTokens Int?           @map("output_tokens")
   cost         Float?         @map("cost")
   responseType AIResponseType @map("response_type")
+  UserChat     UserChat?      @relation(fields: [userChatId], references: [id])
+  userChatId   String?
 }
 
 model UserChat {

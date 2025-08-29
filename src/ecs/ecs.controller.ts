@@ -1,5 +1,6 @@
 import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { ECSService } from './ecs.service';
+import { LLMResponseDto } from './dto/llm-response.dto';
 
 interface ContainerReadyWebhookDto {
   projectId: string;
@@ -25,6 +26,19 @@ export class ECSController {
     message: string;
   }> {
     const result = await this.ecsService.handleContainerReady(webhookData);
+    return result;
+  }
+
+  @Post('llm-response')
+  @HttpCode(HttpStatus.OK)
+  async handleLLMResponse(
+    @Body() llmResponseData: LLMResponseDto,
+  ): Promise<{
+    success: boolean;
+    aiGenerationId: string;
+    message: string;
+  }> {
+    const result = await this.ecsService.handleLLMResponse(llmResponseData);
     return result;
   }
 }

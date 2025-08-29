@@ -264,4 +264,21 @@ export class ProjectsService {
     // 2. Get modification history
     return this.ecsService.getModificationHistory(projectId);
   }
+
+  async getProjectAIGenerations(userId: string, projectId: string) {
+    // 1. Verify project ownership
+    const project = await this.prisma.project.findFirst({
+      where: { id: projectId, userId },
+    });
+
+    if (!project) {
+      throw new Error('Project not found or access denied');
+    }
+
+    // 2. Get AI generations for the project
+    return this.prisma.aIGeneration.findMany({
+      where: { projectId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
 }

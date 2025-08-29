@@ -22,7 +22,8 @@ import {
   ProjectDeploymentStatus,
 } from './entities/ecs-container.entity';
 import { ProjectModification } from './entities/project-modification.entity';
-import { Project, ProjectStatus } from '@prisma/client';
+import { AIResponseType, Project, ProjectStatus } from '@prisma/client';
+import { LLMResponseDto } from './dto/llm-response.dto';
 
 @Injectable()
 export class ECSService {
@@ -902,6 +903,51 @@ export class ECSService {
         dnsCreated: false,
         sslCreated: false,
         message: `Webhook processing failed: ${error.message}`,
+      };
+    }
+  }
+
+  /**
+   * Handle LLM response from project container
+   */
+  async handleLLMResponse(llmResponseData: LLMResponseDto): Promise<{
+    success: boolean;
+    aiGenerationId: string;
+    message: string;
+  }> {
+    try {
+      console.log('🤖 Received LLM response:', {
+        projectId: llmResponseData.projectId,
+        model: llmResponseData.model,
+      });
+
+      // Create AI generation record
+      const aiGeneration = await this.prisma.aIGeneration.create({
+        data: {
+          response: llmResponseData.response,
+          model: llmResponseData.model,
+          projectId: llmResponseData.projectId,
+          userId: llmResponseData.userId,
+          inputTokens: llmResponseData.inputTokens,
+          outputTokens: llmResponseData.outputTokens,
+          cost: llmResponseData.cost,
+          responseType: llmResponseData.responseType,
+        },
+      });
+
+      console.log(`✅ Stored AI generation with ID: ${aiGeneration.id}`);
+
+      return {
+        success: true,
+        aiGenerationId: aiGeneration.id,
+        message: 'LLM response stored successfully',
+      };
+    } catch (error) {
+      console.error('Error handling LLM response:', error);
+      return {
+        success: false,
+        aiGenerationId: '',
+        message: `Failed to store LLM response: ${error.message}`,
       };
     }
   }

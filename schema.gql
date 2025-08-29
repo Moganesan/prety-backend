@@ -94,6 +94,29 @@ type ProjectModification {
   changesSummary: String
 }
 
+type AIGeneration {
+  id: ID!
+  inputTokens: Float!
+  response: JSON!
+  model: String!
+  projectId: String
+  userId: String!
+  createdAt: DateTime!
+  outputTokens: Float
+  cost: Float
+  responseType: AIResponseType!
+}
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
+
+enum AIResponseType {
+  TOOL_CALL
+  TEXT
+}
+
 type IDEContainerStatus {
   projectId: String!
   status: String!
@@ -169,6 +192,7 @@ type Query {
   getMyProjects: [Project!]!
   getProjectStatus(projectId: String!): ProjectDeploymentStatus
   getProjectModificationHistory(projectId: String!): [ProjectModification!]!
+  getProjectAIGenerations(projectId: String!): [AIGeneration!]!
   getContainerStatus(projectId: String!): IDEContainerStatus!
   listFiles(projectId: String!, directory: String! = "", tree: Boolean! = false): [FileInfo!]!
   readFile(projectId: String!, filePath: String!): String!
