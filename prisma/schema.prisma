@@ -182,5 +182,6 @@ enum ProjectStatus {
 
 enum AIResponseType {
   TOOL_CALL
-  TEXT
+  GENERATION
+  COMPLETION
 }
