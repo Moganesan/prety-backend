@@ -1,16 +1,12 @@
-import express, { Application } from 'express';
 import { Logger, ValidationPipe } from '@nestjs/common';
-import { ExpressAdapter } from '@nestjs/platform-express';
+import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import { ConfigService } from '@nestjs/config';
-
-import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 
-const server: Application = express(); // Create an Express server instance
-
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, new ExpressAdapter(server));
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   const configService = app.get(ConfigService);
 
