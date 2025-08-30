@@ -13,6 +13,7 @@ import {
   ChangeResourceRecordSetsCommand,
 } from '@aws-sdk/client-route-53';
 
+import axios from 'axios';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { TemplatesService } from '../templates/templates.service';
@@ -35,6 +36,8 @@ export class ECSService {
   private securityGroupId: string;
   private hostedZoneId: string;
   private domainName: string;
+  // Prevent concurrent duplicate modifications per project within this instance
+  private projectModificationLocks: Set<string> = new Set();
 
   constructor(
     private configService: ConfigService,
@@ -125,17 +128,29 @@ export class ECSService {
         throw new Error('Project not found');
       }
 
-      // 2. Update project status
+      // 2. Idempotency guard: skip if a modification is already in progress in this instance
+      if (this.projectModificationLocks.has(projectId)) {
+        console.log(`⚠️ Modification already in progress for project ${projectId}, skipping duplicate call`);
+        return {
+          taskArn: project.taskArn || '',
+          clusterName: this.clusterName,
+          status: project.deploymentStatus as ProjectStatus,
+          publicUrl: undefined,
+        };
+      }
+      this.projectModificationLocks.add(projectId);
+
+      // 3. Update project status
       await this.updateProjectStatus(projectId, ProjectStatus.MODIFYING);
 
-      // 3. Check if we have a running container with existing project
+      // 4. Check if we have a running container with existing project
       const hasRunningProject = await this.checkRunningProjectSetup(
         projectId,
         project.taskArn,
       );
 
       if (hasRunningProject) {
-        // 4. Modify existing project in running container
+        // 5. Modify existing project in running container
         console.log(
           `🔄 Modifying existing project in running container: ${project.taskArn}`,
         );
@@ -147,7 +162,7 @@ export class ECSService {
         console.log('✅ Successfully modified existing project');
         return result;
       } else {
-        // 5. Create new container with new project
+        // 6. Create new container with new project
         console.log('🆕 No running project found - creating new project');
         const config: ECSContainerConfig = {
           projectId,
@@ -162,6 +177,9 @@ export class ECSService {
       console.error('Error modifying project:', error);
       await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
       throw error;
+    } finally {
+      // Release idempotency lock
+      this.projectModificationLocks.delete(projectId);
     }
   }
 
@@ -532,19 +550,59 @@ export class ECSService {
         );
       }
 
-      // 3. Execute modification command in existing container
+      if (taskStatus.status !== 'RUNNING') {
+        throw new Error(
+          `Task is not ready for execute commands. Current status: ${taskStatus.status}. Please wait for the container to be fully running.`,
+        );
+      }
+
+      // 3. Trigger modification via container IDE API instead of ECS Exec
       console.log(
-        `🔄 Executing modification in existing container: ${taskArn}`,
+        `🔄 Triggering IDE API command in existing container for project ${projectId}`,
       );
-      const command = new ExecuteCommandCommand({
-        cluster: this.clusterName,
-        task: taskArn,
-        container: 'vite-react-ts',
-        command: `/bin/bash -c "cd /app/project/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build"`,
-        interactive: true,
+
+      // Fetch latest publicUrl for this project (set by container-ready webhook)
+      const projectRecord = await this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: { publicUrl: true },
       });
 
-      await this.ecsClient.send(command);
+      const baseUrl = projectRecord?.publicUrl?.replace(/\/$/, '');
+      if (!baseUrl) {
+        throw new Error(
+          'Project publicUrl not available. Ensure container-ready webhook has updated the project with a reachable publicUrl.',
+        );
+      }
+
+      const apiUrl = `${baseUrl}/api/ide/command/run`;
+      const escapedPrompt = modificationPrompt.replace(/"/g, '\\"');
+      const commandToRun = `npx --prefix /app/cli-tool/pretty-cli pretty run "${escapedPrompt}" && npm run build`;
+
+      console.log(`🛰️ Calling IDE API: POST ${apiUrl}`);
+      const apiResponse = await axios.post(
+        apiUrl,
+        {
+          command: commandToRun,
+          cwd: '',
+        },
+        {
+          timeout: 120000,
+        },
+      );
+
+      if (!apiResponse.data?.success) {
+        const errMsg = apiResponse.data?.error || 'Unknown IDE API error';
+        console.error('❌ IDE API command failed:', errMsg, apiResponse.data);
+        throw new Error(`IDE API command failed: ${errMsg}`);
+      }
+
+      console.log('✅ IDE API command executed');
+      if (apiResponse.data.stdout) {
+        console.log('📤 IDE stdout:', apiResponse.data.stdout.substring(0, 2000));
+      }
+      if (apiResponse.data.stderr) {
+        console.log('📥 IDE stderr:', apiResponse.data.stderr.substring(0, 2000));
+      }
 
       // 4. Update project status to RUNNING
       await this.updateProjectStatus(projectId, ProjectStatus.RUNNING);

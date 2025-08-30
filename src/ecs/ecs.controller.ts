@@ -38,6 +38,7 @@ export class ECSController {
     aiGenerationId: string;
     message: string;
   }> {
+    console.log('🤖 Received LLM response:', llmResponseData);
     const result = await this.ecsService.handleLLMResponse(llmResponseData);
     return result;
   }

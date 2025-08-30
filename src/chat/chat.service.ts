@@ -123,25 +123,27 @@ export class ChatService {
         where: { id: projectId },
       });
 
-      // TESTING MODE: Skip ECS integration, always use fallback AI response
-      console.log('🧪 TESTING MODE: Skipping ECS integration, using mock AI response');
-      await this.createFallbackAIResponse(userId, userChat.prompt, projectId, userChatId);
-      
-      /* PRODUCTION CODE (disabled for testing):
+      // PRODUCTION CODE: Trigger AI response through ECS
+      // Real AI responses will come through the ECS webhook at /api/ecs/llm-response
+      // The containers will call that webhook when they complete AI generation
       if (project?.taskArn) {
         // Trigger AI response through existing ECS modifyProject
         try {
+          console.log('🚀 PRODUCTION MODE: Triggering AI response through ECS container');
           await this.ecsService.modifyProject(projectId, userChat.prompt);
+          console.log('✅ Successfully triggered ECS container for AI generation');
         } catch (error) {
           console.error('Error triggering AI response through ECS:', error);
           // Fallback: create a simple AI generation record
+          console.log('🔄 Falling back to mock AI response due to ECS error');
           await this.createFallbackAIResponse(userId, userChat.prompt, projectId, userChatId);
         }
       } else {
         // No running container, create fallback response
+        console.log('⚠️ No running container found, using mock AI response');
         await this.createFallbackAIResponse(userId, userChat.prompt, projectId, userChatId);
       }
-      */
+      
     } else {
       // General chat without project context (testing mode)
       console.log('🧪 TESTING MODE: Creating mock AI response for general chat');

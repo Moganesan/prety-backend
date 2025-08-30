@@ -91,7 +91,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
       // Emit AI typing indicator only to this user
       client.emit('ai-typing', { 
-        isTyping: true, 
+        isTyping: true,
         projectId: data.message.projectId 
       });
 
@@ -99,12 +99,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       await this.chatService.triggerAIResponse(userId, userMessage.id, data.message.projectId);
       
       // Stop the typing indicator after a delay (fallback)
-      setTimeout(() => {
-        client.emit('ai-typing', { 
-          isTyping: false, 
-          projectId: data.message.projectId 
-        });
-      }, 5000);
+      // setTimeout(() => {
+      //   client.emit('ai-typing', { 
+      //     isTyping: false, 
+      //     projectId: data.message.projectId 
+      //   });
+      // }, 5000);
 
     } catch (error) {
       console.error('Error handling send message:', error);
