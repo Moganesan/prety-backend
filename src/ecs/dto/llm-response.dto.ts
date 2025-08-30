@@ -10,6 +10,10 @@ export class LLMResponseDto {
   @IsDefined()
   userId: string;
 
+  @IsString()
+  @IsDefined()
+  stopReason: string;
+
   // Accepts string or object, only enforce presence
   @IsDefined()
   response: any;

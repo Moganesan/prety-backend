@@ -127,6 +127,7 @@ model Build {
 model AIGeneration {
   id           String         @id @default(cuid())
   response     Json
+  stopReason   String?
   model        String // gpt-4, claude, etc.
   projectId    String
   project      Project        @relation(fields: [projectId], references: [id])

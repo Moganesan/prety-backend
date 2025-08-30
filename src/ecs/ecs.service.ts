@@ -985,6 +985,7 @@ export class ECSService {
       const aiGeneration = await this.prisma.aIGeneration.create({
         data: {
           response: llmResponseData.response,
+          stopReason: llmResponseData.stopReason,
           model: llmResponseData.model,
           projectId: llmResponseData.projectId,
           userId: llmResponseData.userId,
@@ -1003,8 +1004,8 @@ export class ECSService {
           const aiMessage = {
             id: aiGeneration.id,
             type: 'ai',
-            content: typeof llmResponseData.response === 'string' 
-              ? llmResponseData.response 
+            content: typeof llmResponseData.response === 'string'
+              ? llmResponseData.response
               : JSON.stringify(llmResponseData.response),
             timestamp: aiGeneration.createdAt,
             projectId: aiGeneration.projectId,
@@ -1015,7 +1016,7 @@ export class ECSService {
             cost: aiGeneration.cost,
             responseType: aiGeneration.responseType,
           };
-          
+
           await this.chatGateway.notifyAIResponse(aiGeneration.userId, aiMessage);
         } catch (error) {
           console.error('Error notifying WebSocket clients:', error);
