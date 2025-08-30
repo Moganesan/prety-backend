@@ -15,6 +15,7 @@ import { ECSModule } from './ecs/ecs.module';
 import { TemplatesModule } from './templates/templates.module';
 import { ProjectsModule } from './projects/projects.module';
 import { IDEModule } from './ide/ide.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -160,6 +161,7 @@ import { IDEModule } from './ide/ide.module';
     TemplatesModule,
     ProjectsModule,
     IDEModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],

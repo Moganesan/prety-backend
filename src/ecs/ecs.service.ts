@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   ECSClient,
@@ -40,6 +40,7 @@ export class ECSService {
     private configService: ConfigService,
     private prisma: PrismaService,
     private templatesService: TemplatesService,
+    @Inject(forwardRef(() => 'ChatGateway')) private chatGateway?: any,
   ) {
     this.ecsClient = new ECSClient({
       region: this.configService.get('aws.region'),
@@ -936,6 +937,31 @@ export class ECSService {
       });
 
       console.log(`✅ Stored AI generation with ID: ${aiGeneration.id}`);
+
+      // Notify WebSocket clients of new AI response
+      if (this.chatGateway && this.chatGateway.notifyAIResponse) {
+        try {
+          const aiMessage = {
+            id: aiGeneration.id,
+            type: 'ai',
+            content: typeof llmResponseData.response === 'string' 
+              ? llmResponseData.response 
+              : JSON.stringify(llmResponseData.response),
+            timestamp: aiGeneration.createdAt,
+            projectId: aiGeneration.projectId,
+            userId: aiGeneration.userId,
+            model: aiGeneration.model,
+            inputTokens: aiGeneration.inputTokens,
+            outputTokens: aiGeneration.outputTokens,
+            cost: aiGeneration.cost,
+            responseType: aiGeneration.responseType,
+          };
+          
+          await this.chatGateway.notifyAIResponse(llmResponseData.projectId, aiMessage);
+        } catch (error) {
+          console.error('Error notifying WebSocket clients:', error);
+        }
+      }
 
       return {
         success: true,
