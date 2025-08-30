@@ -300,6 +300,7 @@ export class ECSService {
     const command = new RunTaskCommand({
       cluster: this.clusterName,
       taskDefinition: this.taskDefinitionArn,
+      enableExecuteCommand: true, // Enable execute command for container interactions
       capacityProviderStrategy: [
         { capacityProvider: 'FARGATE_SPOT', weight: 1 }, // Use Spot for cost optimization
         { capacityProvider: 'FARGATE', weight: 0 },
@@ -540,7 +541,7 @@ export class ECSService {
         task: taskArn,
         container: 'vite-react-ts',
         command: `/bin/bash -c "cd /app/project/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build"`,
-        interactive: false,
+        interactive: true,
       });
 
       await this.ecsClient.send(command);
@@ -593,7 +594,7 @@ export class ECSService {
         task: taskArn,
         container: 'vite-react-ts',
         command: restartCommand,
-        interactive: false,
+        interactive: true,
       });
 
       await this.ecsClient.send(command);
@@ -957,7 +958,7 @@ export class ECSService {
             responseType: aiGeneration.responseType,
           };
           
-          await this.chatGateway.notifyAIResponse(llmResponseData.projectId, aiMessage);
+          await this.chatGateway.notifyAIResponse(aiGeneration.userId, aiMessage);
         } catch (error) {
           console.error('Error notifying WebSocket clients:', error);
         }
