@@ -7,9 +7,11 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
+import { UseGuards } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 import { ChatService } from './chat.service';
 import { SendMessageDto } from './dto/send-message.dto';
+import { WsAuthGuard } from './guards/ws-auth.guard';
 
 @WebSocketGateway({
   cors: {
@@ -23,26 +25,36 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   constructor(private readonly chatService: ChatService) {}
 
   handleConnection(client: Socket) {
-    console.log(`Client connected: ${client.id}`);
+    console.log(`🔌 Client connected: ${client.id}`);
+    // Authentication will be handled by guards on each message
   }
+
 
   handleDisconnect(client: Socket) {
     console.log(`Client disconnected: ${client.id}`);
   }
 
   @SubscribeMessage('join-project')
+  @UseGuards(WsAuthGuard)
   async handleJoinProject(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { projectId: string; userId: string },
+    @MessageBody() data: { projectId: string },
   ) {
+    console.log(`🚪 Join project request for: ${data.projectId}`);
+    
+    // User is guaranteed to be authenticated by WsAuthGuard
+    const userId = client.data.userId;
+    const user = client.data.user;
+    
     const roomName = `project-${data.projectId}`;
     await client.join(roomName);
-    console.log(`User ${data.userId} joined project ${data.projectId}`);
+    console.log(`👥 User ${user.email} (${userId}) joined project ${data.projectId}`);
     
     // Send current chat history
     try {
-      const chatHistory = await this.chatService.getProjectChatHistory(data.userId, data.projectId);
+      const chatHistory = await this.chatService.getProjectChatHistory(userId, data.projectId);
       client.emit('chat-history', { messages: chatHistory, projectId: data.projectId });
+      console.log(`📋 Sent ${chatHistory.length} messages to user ${user.email}`);
     } catch (error) {
       console.error('Error fetching chat history:', error);
       client.emit('error', { message: 'Failed to fetch chat history' });
@@ -60,13 +72,20 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('send-message')
+  @UseGuards(WsAuthGuard)
   async handleSendMessage(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { userId: string; message: SendMessageDto },
+    @MessageBody() data: { message: SendMessageDto },
   ) {
+    console.log(`💬 Send message request: ${data.message.prompt.substring(0, 50)}...`);
+    
+    // User is guaranteed to be authenticated by WsAuthGuard
+    const userId = client.data.userId;
+    const user = client.data.user;
+    
     try {
       // Send user message
-      const userMessage = await this.chatService.sendUserMessage(data.userId, data.message);
+      const userMessage = await this.chatService.sendUserMessage(userId, data.message);
       
       // Broadcast to project room or general room
       const roomName = data.message.projectId ? `project-${data.message.projectId}` : 'general';
@@ -82,7 +101,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       });
 
       // Trigger AI response
-      await this.chatService.triggerAIResponse(data.userId, userMessage.id, data.message.projectId);
+      await this.chatService.triggerAIResponse(userId, userMessage.id, data.message.projectId);
       
       // Note: AI response will be handled by the ECS webhook or polling
       // For now, we'll stop the typing indicator after a delay
@@ -100,12 +119,18 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   @SubscribeMessage('get-chat-history')
+  @UseGuards(WsAuthGuard)
   async handleGetChatHistory(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { userId: string; projectId?: string },
+    @MessageBody() data: { projectId?: string },
   ) {
+    console.log(`📋 Get chat history request for project: ${data.projectId}`);
+    
+    // User is guaranteed to be authenticated by WsAuthGuard
+    const userId = client.data.userId;
+    
     try {
-      const chatHistory = await this.chatService.getChatHistory(data.userId, data.projectId);
+      const chatHistory = await this.chatService.getChatHistory(userId, data.projectId);
       client.emit('chat-history', { 
         messages: chatHistory, 
         projectId: data.projectId 
