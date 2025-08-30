@@ -46,11 +46,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId;
     const user = client.data.user;
     
-    const roomName = `project-${data.projectId}`;
-    await client.join(roomName);
-    console.log(`👥 User ${user.email} (${userId}) joined project ${data.projectId}`);
+    console.log(`👤 User ${user.email} (${userId}) accessing project ${data.projectId}`);
     
-    // Send current chat history
+    // Send current chat history directly to this user only
     try {
       const chatHistory = await this.chatService.getProjectChatHistory(userId, data.projectId);
       client.emit('chat-history', { messages: chatHistory, projectId: data.projectId });
@@ -66,9 +64,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { projectId: string },
   ) {
-    const roomName = `project-${data.projectId}`;
-    await client.leave(roomName);
-    console.log(`Client ${client.id} left project ${data.projectId}`);
+    console.log(`👋 User leaving project ${data.projectId}`);
+    // No room logic needed for single-user chat
   }
 
   @SubscribeMessage('send-message')
@@ -81,21 +78,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     
     // User is guaranteed to be authenticated by WsAuthGuard
     const userId = client.data.userId;
-    const user = client.data.user;
     
     try {
       // Send user message
       const userMessage = await this.chatService.sendUserMessage(userId, data.message);
       
-      // Broadcast to project room or general room
-      const roomName = data.message.projectId ? `project-${data.message.projectId}` : 'general';
-      this.server.to(roomName).emit('new-message', {
+      // Send message only to this user (no broadcasting)
+      client.emit('new-message', {
         message: userMessage,
         type: 'user',
       });
 
-      // Emit typing indicator for AI response
-      this.server.to(roomName).emit('ai-typing', { 
+      // Emit AI typing indicator only to this user
+      client.emit('ai-typing', { 
         isTyping: true, 
         projectId: data.message.projectId 
       });
@@ -103,10 +98,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       // Trigger AI response
       await this.chatService.triggerAIResponse(userId, userMessage.id, data.message.projectId);
       
-      // Note: AI response will be handled by the ECS webhook or polling
-      // For now, we'll stop the typing indicator after a delay
+      // Stop the typing indicator after a delay (fallback)
       setTimeout(() => {
-        this.server.to(roomName).emit('ai-typing', { 
+        client.emit('ai-typing', { 
           isTyping: false, 
           projectId: data.message.projectId 
         });
@@ -141,27 +135,44 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  // Method to notify clients of new AI responses (called from other services)
-  async notifyAIResponse(projectId: string, aiMessage: any) {
-    const roomName = projectId ? `project-${projectId}` : 'general';
-    this.server.to(roomName).emit('new-message', {
-      message: aiMessage,
-      type: 'ai',
-    });
-    
-    // Stop typing indicator
-    this.server.to(roomName).emit('ai-typing', { 
-      isTyping: false, 
-      projectId 
-    });
+  // Method to notify specific user of new AI responses (called from other services)
+  async notifyAIResponse(userId: string, aiMessage: any) {
+    // Find the specific user's socket and send directly to them
+    const userSocket = this.findUserSocket(userId);
+    if (userSocket) {
+      userSocket.emit('new-message', {
+        message: aiMessage,
+        type: 'ai',
+      });
+      
+      // Stop typing indicator
+      userSocket.emit('ai-typing', { 
+        isTyping: false, 
+        projectId: aiMessage.projectId 
+      });
+    } else {
+      console.log(`⚠️ User ${userId} socket not found for AI response notification`);
+    }
   }
 
-  // Method to notify clients when AI starts processing
-  async notifyAIProcessing(projectId: string) {
-    const roomName = projectId ? `project-${projectId}` : 'general';
-    this.server.to(roomName).emit('ai-typing', { 
-      isTyping: true, 
-      projectId 
-    });
+  // Method to notify specific user when AI starts processing
+  async notifyAIProcessing(userId: string, projectId: string) {
+    const userSocket = this.findUserSocket(userId);
+    if (userSocket) {
+      userSocket.emit('ai-typing', { 
+        isTyping: true, 
+        projectId 
+      });
+    }
+  }
+
+  // Helper method to find a user's socket
+  private findUserSocket(userId: string): Socket | null {
+    for (const [socketId, socket] of this.server.sockets.sockets) {
+      if (socket.data.userId === userId) {
+        return socket;
+      }
+    }
+    return null;
   }
 }

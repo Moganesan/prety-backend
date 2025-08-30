@@ -200,8 +200,8 @@ export class ChatService {
           responseType: aiGeneration.responseType,
         };
         
-        console.log(`📡 Broadcasting mock AI response to WebSocket clients`);
-        await this.chatGateway.notifyAIResponse(projectId, aiMessage);
+        console.log(`📡 Sending mock AI response to user ${userId}`);
+        await this.chatGateway.notifyAIResponse(userId, aiMessage);
       } catch (error) {
         console.error('Error notifying WebSocket clients of mock response:', error);
       }
