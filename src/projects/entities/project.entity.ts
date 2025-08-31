@@ -1,4 +1,4 @@
-import { ObjectType, Field } from '@nestjs/graphql';
+import { ObjectType, Field, Int } from '@nestjs/graphql';
 
 @ObjectType()
 export class Project {
@@ -58,6 +58,15 @@ export class Project {
 
   @Field()
   updatedAt: Date;
+}
+
+@ObjectType()
+export class PaginatedProjects {
+  @Field(() => [Project])
+  projects: Project[];
+
+  @Field(() => Int, { nullable: true })
+  nextSkip?: number;
 }
 
 @ObjectType()

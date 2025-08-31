@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ECSService } from '../ecs/ecs.service';
+import { UsersService } from '../users/users.service';
 import { CreateProjectInput } from './dto/create-project.input';
 import { ModifyProjectInput } from './dto/modify-project.input';
 import { UpdateProjectInput } from './dto/update-project.input';
-import { CreateProjectResult, ModifyProjectResult, Project } from './entities/project.entity';
+import { CreateProjectResult, ModifyProjectResult, PaginatedProjects, Project } from './entities/project.entity';
 import { ProjectStatus } from '@prisma/client';
 
 @Injectable()
@@ -12,10 +13,12 @@ export class ProjectsService {
   constructor(
     private prisma: PrismaService,
     private ecsService: ECSService,
+    private usersService: UsersService,
   ) { }
 
   async createProject(userId: string, data: CreateProjectInput): Promise<CreateProjectResult> {
-    // 1. Create project record in database
+
+    // 2. Create project record in database
     const project = await this.prisma.project.create({
       data: {
         userId,
@@ -123,7 +126,7 @@ export class ProjectsService {
         publicUrl: containerResult.publicUrl,
       };
     } catch (error) {
-      // 5. Update project status to failed if modification fails
+      // 6. Update project status to failed if modification fails
       await this.prisma.project.update({
         where: { id: projectId },
         data: { deploymentStatus: ProjectStatus.FAILED },
@@ -167,6 +170,29 @@ export class ProjectsService {
       where: { userId },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async getUserProjectsPaginated(
+    userId: string,
+    take: number = 10,
+    skip: number = 0,
+  ): Promise<PaginatedProjects> {
+    // Get paginated projects
+    const projects = await this.prisma.project.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: take + 1,
+      skip: skip,
+    });
+
+
+    const hasMore = projects.length > take;
+    const projectsToReturn = projects.slice(0, take);
+
+    return {
+      projects: projectsToReturn,
+      nextSkip: hasMore ? skip + take : null,
+    };
   }
 
   async deleteProject(userId: string, projectId: string): Promise<boolean> {

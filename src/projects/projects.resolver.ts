@@ -1,6 +1,7 @@
 import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/guards/auth.guard';
+import { CreditBalanceGuard } from '../auth/guards/credit-balance.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserContext } from '../auth/types/user-context.type';
 import { ProjectsService } from './projects.service';
@@ -8,6 +9,8 @@ import { CreateProjectInput } from './dto/create-project.input';
 import { ModifyProjectInput } from './dto/modify-project.input';
 import { UpdateProjectInput } from './dto/update-project.input';
 import { CreateProjectResult, ModifyProjectResult, Project } from './entities/project.entity';
+import { PaginatedProjects } from './entities/project.entity';
+import { PaginationInput } from './dto/pagination.input';
 import { ProjectDeploymentStatus } from '../ecs/entities/ecs-container.entity';
 import { ProjectModification } from '../ecs/entities/project-modification.entity';
 import { AIGeneration } from '../ecs/entities/ai-generation.entity';
@@ -17,7 +20,7 @@ export class ProjectsResolver {
   constructor(private readonly projectsService: ProjectsService) { }
 
   @Mutation(() => CreateProjectResult)
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, CreditBalanceGuard)
   async createProject(
     @Args('data') data: CreateProjectInput,
     @CurrentUser() user: UserContext,
@@ -26,7 +29,7 @@ export class ProjectsResolver {
   }
 
   @Mutation(() => ModifyProjectResult)
-  @UseGuards(AuthGuard)
+  @UseGuards(AuthGuard, CreditBalanceGuard)
   async modifyProject(
     @Args('projectId') projectId: string,
     @Args('data') data: ModifyProjectInput,
@@ -58,6 +61,16 @@ export class ProjectsResolver {
   @UseGuards(AuthGuard)
   async getMyProjects(@CurrentUser() user: UserContext): Promise<Project[]> {
     return this.projectsService.getUserProjects(user.id);
+  }
+
+  @Query(() => PaginatedProjects)
+  @UseGuards(AuthGuard)
+  async getMyProjectsPaginated(
+    @Args('pagination', { nullable: true }) pagination: PaginationInput,
+    @CurrentUser() user: UserContext,
+  ): Promise<PaginatedProjects> {
+    const { take = 10, skip = 0 } = pagination || {};
+    return this.projectsService.getUserProjectsPaginated(user.id, take, skip);
   }
 
   @Mutation(() => Boolean)

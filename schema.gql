@@ -8,6 +8,7 @@ type User {
   fullname: String!
   bio: String
   profile: String
+  creditBalance: Float!
   isEmailVerified: Boolean!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -56,6 +57,11 @@ type Project {
   previewUrl: String
   createdAt: DateTime!
   updatedAt: DateTime!
+}
+
+type PaginatedProjects {
+  projects: [Project!]!
+  nextSkip: Int
 }
 
 type CreateProjectResult {
@@ -191,6 +197,7 @@ type Query {
   searchTemplates(query: String!): [Template!]!
   getProject(projectId: String!): Project
   getMyProjects: [Project!]!
+  getMyProjectsPaginated(pagination: PaginationInput): PaginatedProjects!
   getProjectStatus(projectId: String!): ProjectDeploymentStatus
   getProjectModificationHistory(projectId: String!): [ProjectModification!]!
   getProjectAIGenerations(projectId: String!): [AIGeneration!]!
@@ -200,6 +207,11 @@ type Query {
   getProjectUrls(projectId: String!): ProjectUrls!
   getDevServerStatus(projectId: String!): DevServerStatus!
   getProjectInfo(projectId: String!): ProjectInfo!
+}
+
+input PaginationInput {
+  skip: Int = 0
+  take: Int = 10
 }
 
 type Mutation {

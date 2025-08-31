@@ -18,6 +18,9 @@ export class User {
   profile?: string;
 
   @Field()
+  creditBalance: number;
+
+  @Field()
   isEmailVerified: boolean;
 
   @Field()
