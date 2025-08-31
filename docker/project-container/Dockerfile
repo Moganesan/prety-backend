@@ -24,9 +24,8 @@ WORKDIR /app
 RUN addgroup -g 1001 -S prettyai
 RUN adduser -S prettyai -u 1001
 
-# Create directories for project and templates
-# Note: /app/project will be mounted from EFS at runtime via task definition
-RUN mkdir -p /app/templates /app/.npm-cache
+
+RUN mkdir -p /app/.npm-cache
 
 # Set memory optimization environment variables
 ENV NODE_OPTIONS="--max-old-space-size=2048"
