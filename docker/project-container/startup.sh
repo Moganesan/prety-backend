@@ -14,6 +14,7 @@ CLI_TOOL_S3_KEY=${CLI_TOOL_S3_KEY}
 PROMPT=${PROMPT}
 BACKEND_URL=${BACKEND_URL}
 AWS_REGION=${AWS_REGION}
+DEMO_AI=${DEMO_AI}
 
 # Fixed ports configuration
 DEV_PORT=3000
@@ -31,6 +32,7 @@ echo "Template S3: s3://$TEMPLATE_S3_BUCKET/$TEMPLATE_S3_KEY"
 echo "CLI Tool S3: s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY"
 echo "Prompt: $PROMPT"
 echo "Ports: Dev=$DEV_PORT, Nginx Prod=$NGINX_PROD_PORT, API=$API_PORT"
+echo "Demo AI: $DEMO_AI"
 
 # EFS is mounted automatically by ECS task definition at /app/project
 # Create project-specific directory for isolation

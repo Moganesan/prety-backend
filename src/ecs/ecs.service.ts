@@ -383,6 +383,10 @@ export class ECSService {
                 name: 'DOMAIN_NAME',
                 value: `project-${config.projectId}.${this.domainName}`,
               },
+              {
+                name: "DEMO_AI",
+                value: process.env.NODE_ENV === 'production' ? 'false' : 'true'
+              }
             ],
             memory: parseInt(config.memory || '3072'),
             cpu: parseInt(config.cpu || '1024'),
