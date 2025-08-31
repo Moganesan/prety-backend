@@ -1043,6 +1043,94 @@ export class ECSService {
   }
 
   /**
+   * Handle project status update from container
+   */
+  async handleProjectStatusUpdate(statusData: {
+    projectId: string;
+    userId: string;
+    status: string;
+    timestamp: string;
+    message?: string;
+  }): Promise<{
+    success: boolean;
+    message: string;
+  }> {
+    try {
+      console.log('📊 Processing project status update:', {
+        projectId: statusData.projectId,
+        status: statusData.status,
+        userId: statusData.userId,
+      });
+
+      // Validate the status data
+      if (!statusData.projectId || !statusData.userId || !statusData.status) {
+        throw new Error('Invalid status update data: missing required fields');
+      }
+
+      // Verify project ownership
+      const project = await this.prisma.project.findFirst({
+        where: {
+          id: statusData.projectId,
+          userId: statusData.userId
+        },
+      });
+
+      if (!project) {
+        throw new Error('Project not found or access denied');
+      }
+
+      // Map container status to ProjectStatus enum
+      let projectStatus: ProjectStatus;
+      switch (statusData.status.toLowerCase()) {
+        case 'running':
+          projectStatus = ProjectStatus.RUNNING;
+          break;
+        case 'failed':
+        case 'error':
+          projectStatus = ProjectStatus.FAILED;
+          break;
+        case 'stopped':
+          projectStatus = ProjectStatus.STOPPED;
+          break;
+        case 'pending':
+          projectStatus = ProjectStatus.PENDING;
+          break;
+        case 'initializing':
+          projectStatus = ProjectStatus.INITIALIZING;
+          break;
+        case 'modifying':
+          projectStatus = ProjectStatus.MODIFYING;
+          break;
+        default:
+          console.warn(`Unknown status: ${statusData.status}, defaulting to PENDING`);
+          projectStatus = ProjectStatus.PENDING;
+      }
+
+      // Update project status
+      await this.prisma.project.update({
+        where: { id: statusData.projectId },
+        data: {
+          deploymentStatus: projectStatus,
+          updatedAt: new Date(),
+        },
+      });
+
+      console.log(`✅ Updated project ${statusData.projectId} status to ${projectStatus}`);
+
+      return {
+        success: true,
+        message: `Project status updated to ${projectStatus}`,
+      };
+    } catch (error) {
+      console.error('Error handling project status update:', error);
+      return {
+        success: false,
+        message: `Failed to update project status: ${error.message}`,
+      };
+    }
+  }
+
+  /**
    * Create Route 53 DNS record for project
    */
   private async createDNSRecord(

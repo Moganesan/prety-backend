@@ -11,9 +11,17 @@ interface ContainerReadyWebhookDto {
   timestamp: string;
 }
 
+interface UpdateProjectStatusDto {
+  projectId: string;
+  userId: string;
+  status: string;
+  timestamp: string;
+  message?: string;
+}
+
 @Controller('api/ecs')
 export class ECSController {
-  constructor(private readonly ecsService: ECSService) {}
+  constructor(private readonly ecsService: ECSService) { }
 
   @Post('container-ready')
   @HttpCode(HttpStatus.OK)
@@ -40,6 +48,23 @@ export class ECSController {
   }> {
     console.log('🤖 Received LLM response:', llmResponseData);
     const result = await this.ecsService.handleLLMResponse(llmResponseData);
+    return result;
+  }
+
+  @Post('update-project-status')
+  @HttpCode(HttpStatus.OK)
+  async updateProjectStatus(
+    @Body() statusData: UpdateProjectStatusDto,
+  ): Promise<{
+    success: boolean;
+    message: string;
+  }> {
+    console.log('📊 Received project status update:', {
+      projectId: statusData.projectId,
+      status: statusData.status,
+      userId: statusData.userId,
+    });
+    const result = await this.ecsService.handleProjectStatusUpdate(statusData);
     return result;
   }
 }
