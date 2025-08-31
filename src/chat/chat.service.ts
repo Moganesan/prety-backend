@@ -136,26 +136,25 @@ export class ChatService {
           console.error('Error triggering AI response through ECS:', error);
           // Fallback: create a simple AI generation record
           console.log('🔄 Falling back to mock AI response due to ECS error');
-          await this.createFallbackAIResponse(userId, userChat.prompt, projectId, userChatId);
+          await this.createFallbackAIResponse(userId, userChat.prompt, projectId);
         }
       } else {
         // No running container, create fallback response
         console.log('⚠️ No running container found, using mock AI response');
-        await this.createFallbackAIResponse(userId, userChat.prompt, projectId, userChatId);
+        await this.createFallbackAIResponse(userId, userChat.prompt, projectId);
       }
-      
+
     } else {
       // General chat without project context (testing mode)
       console.log('🧪 TESTING MODE: Creating mock AI response for general chat');
-      await this.createFallbackAIResponse(userId, userChat.prompt, null, userChatId);
+      await this.createFallbackAIResponse(userId, userChat.prompt, null);
     }
   }
 
   private async createFallbackAIResponse(
-    userId: string, 
-    prompt: string, 
-    projectId: string | null, 
-    userChatId: string
+    userId: string,
+    prompt: string,
+    projectId: string | null
   ): Promise<void> {
     // Create a mock AI response for testing
     const mockResponses = [
@@ -165,17 +164,16 @@ export class ChatService {
       `Processing your query: "${prompt}". In production, this would be handled by the AI model.`,
       `Test response for: "${prompt}". The chat system is working correctly!`
     ];
-    
+
     // Pick a random mock response
     const mockResponse = mockResponses[Math.floor(Math.random() * mockResponses.length)];
-    
+
     console.log(`🤖 Creating mock AI response for testing: ${mockResponse.substring(0, 50)}...`);
-    
+
     const aiGeneration = await this.prisma.aIGeneration.create({
       data: {
         userId,
         projectId,
-        userChatId,
         response: mockResponse,
         model: 'mock-ai-testing',
         responseType: AIResponseType.GENERATION,
@@ -201,7 +199,7 @@ export class ChatService {
           cost: aiGeneration.cost,
           responseType: aiGeneration.responseType,
         };
-        
+
         console.log(`📡 Sending mock AI response to user ${userId}`);
         await this.chatGateway.notifyAIResponse(userId, aiMessage);
       } catch (error) {

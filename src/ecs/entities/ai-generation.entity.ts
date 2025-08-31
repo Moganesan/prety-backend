@@ -1,7 +1,6 @@
-import { ObjectType, Field, ID } from '@nestjs/graphql';
+import { ObjectType, Field, ID, registerEnumType } from '@nestjs/graphql';
 import { AIResponseType } from '@prisma/client';
 import GraphQLJSON from 'graphql-type-json';
-import { registerEnumType } from '@nestjs/graphql';
 
 registerEnumType(AIResponseType, { name: 'AIResponseType' });
 

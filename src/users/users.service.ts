@@ -93,4 +93,68 @@ export class UsersService {
       data: { isEmailVerified: true },
     });
   }
+
+  /**
+   * Deduct credits from user's account
+   * @param userId - User ID
+   * @param amount - Amount of credits to deduct
+   * @returns Updated user with new credit balance
+   */
+  async deductCredits(userId: string, amount: number): Promise<User> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    if (user.creditBalance < amount) {
+      throw new Error(`Insufficient credits. Required: ${amount}, Available: ${user.creditBalance}`);
+    }
+
+    return await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        creditBalance: {
+          decrement: amount,
+        },
+      },
+    });
+  }
+
+  /**
+   * Add credits to user's account
+   * @param userId - User ID  
+   * @param amount - Amount of credits to add
+   * @returns Updated user with new credit balance
+   */
+  async addCredits(userId: string, amount: number): Promise<User> {
+    return await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        creditBalance: {
+          increment: amount,
+        },
+      },
+    });
+  }
+
+  /**
+   * Get user's current credit balance
+   * @param userId - User ID
+   * @returns Current credit balance
+   */
+  async getCreditBalance(userId: string): Promise<number> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { creditBalance: true },
+    });
+
+    if (!user) {
+      throw new Error('User not found');
+    }
+
+    return user.creditBalance;
+  }
 }

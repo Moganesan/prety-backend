@@ -20,6 +20,7 @@ model User {
   bio             String?
   profile         String?
   password        String?
+  creditBalance   Float    @default(0)
   isEmailVerified Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -173,6 +174,7 @@ model ProjectModification {
 
 enum ProjectStatus {
   PROVISIONING
+  BUILDING
   INITIALIZING
   PENDING
   RUNNING

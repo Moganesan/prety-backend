@@ -22,7 +22,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 
-  constructor(private readonly chatService: ChatService) {}
+  constructor(private readonly chatService: ChatService) { }
 
   handleConnection(client: Socket) {
     console.log(`🔌 Client connected: ${client.id}`);
@@ -41,13 +41,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() data: { projectId: string },
   ) {
     console.log(`🚪 Join project request for: ${data.projectId}`);
-    
+
     // User is guaranteed to be authenticated by WsAuthGuard
     const userId = client.data.userId;
     const user = client.data.user;
-    
+
     console.log(`👤 User ${user.email} (${userId}) accessing project ${data.projectId}`);
-    
+
     // Send current chat history directly to this user only
     try {
       const chatHistory = await this.chatService.getProjectChatHistory(userId, data.projectId);
@@ -75,14 +75,14 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() data: { message: SendMessageDto },
   ) {
     console.log(`💬 Send message request: ${data.message.prompt.substring(0, 50)}...`);
-    
+
     // User is guaranteed to be authenticated by WsAuthGuard
     const userId = client.data.userId;
-    
+
     try {
       // Send user message
       const userMessage = await this.chatService.sendUserMessage(userId, data.message);
-      
+
       // Send message only to this user (no broadcasting)
       client.emit('new-message', {
         message: userMessage,
@@ -90,14 +90,14 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       });
 
       // Emit AI typing indicator only to this user
-      client.emit('ai-typing', { 
+      client.emit('ai-typing', {
         isTyping: true,
-        projectId: data.message.projectId 
+        projectId: data.message.projectId
       });
 
       // Trigger AI response
       await this.chatService.triggerAIResponse(userId, userMessage.id, data.message.projectId);
-      
+
       // Stop the typing indicator after a delay (fallback)
       // setTimeout(() => {
       //   client.emit('ai-typing', { 
@@ -119,15 +119,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() data: { projectId?: string },
   ) {
     console.log(`📋 Get chat history request for project: ${data.projectId}`);
-    
+
     // User is guaranteed to be authenticated by WsAuthGuard
     const userId = client.data.userId;
-    
+
     try {
       const chatHistory = await this.chatService.getChatHistory(userId, data.projectId);
-      client.emit('chat-history', { 
-        messages: chatHistory, 
-        projectId: data.projectId 
+      client.emit('chat-history', {
+        messages: chatHistory,
+        projectId: data.projectId
       });
     } catch (error) {
       console.error('Error fetching chat history:', error);
@@ -144,11 +144,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         message: aiMessage,
         type: 'ai',
       });
-      
+
       // Stop typing indicator
-      userSocket.emit('ai-typing', { 
-        isTyping: false, 
-        projectId: aiMessage.projectId 
+      userSocket.emit('ai-typing', {
+        isTyping: false,
+        projectId: aiMessage.projectId
       });
     } else {
       console.log(`⚠️ User ${userId} socket not found for AI response notification`);
@@ -159,9 +159,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   async notifyAIProcessing(userId: string, projectId: string) {
     const userSocket = this.findUserSocket(userId);
     if (userSocket) {
-      userSocket.emit('ai-typing', { 
-        isTyping: true, 
-        projectId 
+      userSocket.emit('ai-typing', {
+        isTyping: true,
+        projectId
       });
     }
   }
