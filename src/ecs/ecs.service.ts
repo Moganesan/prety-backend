@@ -1085,6 +1085,9 @@ export class ECSService {
         case 'running':
           projectStatus = ProjectStatus.RUNNING;
           break;
+        case 'building':
+          projectStatus = ProjectStatus.BUILDING;
+          break;
         case 'failed':
         case 'error':
           projectStatus = ProjectStatus.FAILED;
