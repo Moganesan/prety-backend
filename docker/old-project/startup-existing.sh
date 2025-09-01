@@ -3,36 +3,6 @@ set -e
 
 echo "🔄 Starting existing project container setup..."
 
-# Function to update project status
-update_project_status() {
-    local status=$1
-    local message=$2
-    
-    if [ -n "$BACKEND_URL" ] && [ -n "$PROJECT_ID" ] && [ -n "$USER_ID" ]; then
-        echo "📊 Updating project status to: $status"
-        
-        STATUS_DATA=$(jq -n \
-            --arg projectId "$PROJECT_ID" \
-            --arg userId "$USER_ID" \
-            --arg status "$status" \
-            --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg message "$message" \
-            '{
-                projectId: $projectId,
-                userId: $userId,
-                status: $status,
-                timestamp: $timestamp,
-                message: $message
-            }')
-        
-        # Call status update endpoint
-        curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -d "$STATUS_DATA" \
-            "$BACKEND_URL/api/ecs/update-project-status" > /dev/null 2>&1 || echo "⚠️ Failed to update status to $status"
-    fi
-}
-
 # Get environment variables
 PROJECT_ID=${PROJECT_ID}
 USER_ID=${USER_ID}
@@ -57,19 +27,16 @@ echo "📁 Checking existing project directory: $PROJECT_DIR"
 # Verify project exists in EFS
 if [ ! -d "$PROJECT_DIR" ]; then
     echo "❌ Project directory not found: $PROJECT_DIR"
-    update_project_status "failed" "Project directory not found in EFS"
     exit 1
 fi
 
 if [ ! -d "$TEMPLATE_DIR" ]; then
     echo "❌ Template directory not found: $TEMPLATE_DIR"
-    update_project_status "failed" "Template directory not found in EFS"
     exit 1
 fi
 
 if [ ! -f "$TEMPLATE_DIR/package.json" ]; then
     echo "❌ package.json not found in: $TEMPLATE_DIR"
-    update_project_status "failed" "package.json not found - project corrupted"
     exit 1
 fi
 
@@ -134,7 +101,6 @@ cd $TEMPLATE_DIR
 # Check if node_modules exists, if not install dependencies
 if [ ! -d "node_modules" ]; then
     echo "📦 node_modules not found, installing dependencies..."
-    update_project_status "building" "Installing missing dependencies"
     npm install
 else
     echo "✅ Dependencies already installed"
@@ -151,7 +117,6 @@ fi
 
 # Start development server for live updates
 echo "🚀 Starting development server on port $DEV_PORT..."
-update_project_status "building" "Starting development server"
 npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open > /tmp/dev-server.log 2>&1 &
 DEV_SERVER_PID=$!
 echo "✅ Development server started (PID: $DEV_SERVER_PID)"
@@ -170,7 +135,6 @@ done
 # Verify development server is working
 if ! curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
     echo "❌ Development server failed to start. Checking logs..."
-    update_project_status "failed" "Development server failed to start"
     if [ -f /tmp/dev-server.log ]; then
         echo "📋 Development server logs:"
         cat /tmp/dev-server.log
@@ -323,8 +287,7 @@ echo "   Development: project-$PROJECT_ID.prettyai.dev:$DEV_PORT"
 echo "   IDE API: project-$PROJECT_ID.prettyai.dev/api"
 echo "✅ Existing project container is ready and healthy"
 
-# Update final status
-update_project_status "running" "Existing project restarted successfully"
+
 
 # Keep container running
 echo "🔄 Existing project container is ready. Keeping it running..."
