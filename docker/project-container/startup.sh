@@ -5,34 +5,7 @@ set -e
 echo "🚀 Starting project container setup..."
 
 # Function to update project status
-update_project_status() {
-    local status=$1
-    local message=$2
-    
-    if [ -n "$BACKEND_URL" ] && [ -n "$PROJECT_ID" ] && [ -n "$USER_ID" ]; then
-        echo "📊 Updating project status to: $status"
-        
-        STATUS_DATA=$(jq -n \
-            --arg projectId "$PROJECT_ID" \
-            --arg userId "$USER_ID" \
-            --arg status "$status" \
-            --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg message "$message" \
-            '{
-                projectId: $projectId,
-                userId: $userId,
-                status: $status,
-                timestamp: $timestamp,
-                message: $message
-            }')
-        
-        # Call status update endpoint
-        curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -d "$STATUS_DATA" \
-            "$BACKEND_URL/api/ecs/update-project-status" > /dev/null 2>&1 || echo "⚠️ Failed to update status to $status"
-    fi
-}
+
 
 # Get environment variables
 PROJECT_ID=${PROJECT_ID}
@@ -119,7 +92,7 @@ cd template
 
 # Install project dependencies
 echo "📦 Installing project dependencies..."
-update_project_status "building" "Installing project dependencies"
+    echo "📦 Installing project dependencies..."
 npm install
 
 # Download and install CLI tool from S3
@@ -201,7 +174,7 @@ sleep 3
 if ! kill -0 $DEV_SERVER_PID 2>/dev/null; then
     echo "❌ Development server process died. Logs:"
     cat /tmp/dev-server.log
-    update_project_status "failed" "Development server failed to start"
+    echo "❌ Development server failed to start"
     exit 1
 fi
 
@@ -234,7 +207,6 @@ if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
     echo "✅ Development server is running on port $DEV_PORT"
 else
     echo "❌ Development server failed to start. Checking logs..."
-    update_project_status "failed" "Development server failed to start"
     if [ -f /tmp/dev-server.log ]; then
         echo "📋 Development server logs:"
         cat /tmp/dev-server.log
@@ -252,7 +224,7 @@ else
         echo "❌ Development server restart failed. Final logs:"
         cat /tmp/dev-server-retry.log
         echo "📝 Container startup failed at $(date)"
-        update_project_status "failed" "Development server restart failed"
+        echo "❌ Development server restart failed"
         exit 1
     fi
 fi
@@ -407,6 +379,25 @@ fi
     echo "   IDE API: project-$PROJECT_ID.prettyai.dev/api"
     echo "✅ Container is ready and healthy"
     
+    # Take initial screenshot after container is ready
+    echo "📸 Taking initial screenshot..."
+    if [ -n "$PUBLIC_IP" ]; then
+        SCREENSHOT_DATA=$(jq -n \
+            --arg projectId "$PROJECT_ID" \
+            --arg userId "$USER_ID" \
+            --arg url "http://$PUBLIC_IP:80" \
+            '{
+                projectId: $projectId,
+                userId: $userId,
+                url: $url
+            }')
+        
+        curl -s -X POST \
+            -H "Content-Type: application/json" \
+            -d "$SCREENSHOT_DATA" \
+            "$BACKEND_URL/api/ecs/take-screenshot" > /dev/null 2>&1 || echo "⚠️ Failed to take screenshot"
+    fi
+    
     # Keep container running
     echo "🔄 Container is ready. Keeping it running..."
     echo "📝 Container startup completed successfully at $(date)"
@@ -416,6 +407,6 @@ fi
 else
     echo "❌ Failed to start static server"
     echo "📝 Container startup failed at $(date)"
-    update_project_status "failed" "Container startup failed - static server error"
+    echo "❌ Container startup failed - static server error"
     exit 1
 fi
