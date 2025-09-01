@@ -12,6 +12,10 @@ import {
   Route53Client,
   ChangeResourceRecordSetsCommand,
 } from '@aws-sdk/client-route-53';
+import {
+  S3Client,
+  PutObjectCommand,
+} from '@aws-sdk/client-s3';
 
 import axios from 'axios';
 
@@ -30,6 +34,7 @@ import { LLMResponseDto } from './dto/llm-response.dto';
 export class ECSService {
   private ecsClient: ECSClient;
   private route53Client: Route53Client;
+  private s3Client: S3Client;
   private clusterName: string;
   private taskDefinitionArn: string;
   private subnetId: string;
@@ -54,6 +59,14 @@ export class ECSService {
     });
 
     this.route53Client = new Route53Client({
+      region: this.configService.get('aws.region'),
+      credentials: {
+        accessKeyId: this.configService.get('aws.accessKeyId'),
+        secretAccessKey: this.configService.get('aws.secretAccessKey'),
+      },
+    });
+
+    this.s3Client = new S3Client({
       region: this.configService.get('aws.region'),
       credentials: {
         accessKeyId: this.configService.get('aws.accessKeyId'),
@@ -1130,6 +1143,130 @@ export class ECSService {
         success: false,
         message: `Failed to update project status: ${error.message}`,
       };
+    }
+  }
+
+  /**
+   * Take screenshot of project website
+   */
+  async takeProjectScreenshot(screenshotData: {
+    projectId: string;
+    userId: string;
+    url: string;
+  }): Promise<{
+    success: boolean;
+    screenshotUrl?: string;
+    message: string;
+  }> {
+    try {
+      console.log('📸 Taking screenshot for:', screenshotData.url);
+
+      // Verify project ownership
+      const project = await this.prisma.project.findFirst({
+        where: {
+          id: screenshotData.projectId,
+          userId: screenshotData.userId
+        },
+      });
+
+      if (!project) {
+        throw new Error('Project not found or access denied');
+      }
+
+      // Use third-party screenshot service or implement Puppeteer
+      const screenshotUrl = await this.captureScreenshot(screenshotData.url, screenshotData.projectId);
+
+      // Update project with screenshot URL
+      await this.prisma.project.update({
+        where: { id: screenshotData.projectId },
+        data: {
+          // Add screenshotUrl field to your Project model if needed
+          updatedAt: new Date(),
+        },
+      });
+
+      return {
+        success: true,
+        screenshotUrl,
+        message: 'Screenshot captured successfully',
+      };
+    } catch (error) {
+      console.error('Error taking screenshot:', error);
+      return {
+        success: false,
+        message: `Failed to take screenshot: ${error.message}`,
+      };
+    }
+  }
+
+  /**
+   * Capture screenshot using external service or Puppeteer
+   */
+  private async captureScreenshot(url: string, projectId: string): Promise<string> {
+    // Option 1: Use external screenshot service (recommended)
+    const screenshotServiceUrl = `https://api.screenshotlayer.com/api/capture`;
+    const params = new URLSearchParams({
+      access_key: process.env.SCREENSHOT_API_KEY || '',
+      url: url,
+      format: 'PNG',
+      width: '1280',
+      height: '720',
+      fullpage: '1',
+    });
+
+    try {
+      const response = await fetch(`${screenshotServiceUrl}?${params}`);
+      if (!response.ok) {
+        throw new Error(`Screenshot service error: ${response.status}`);
+      }
+
+      // Upload to S3 and return URL
+      const imageBuffer = Buffer.from(await response.arrayBuffer());
+      const s3Key = `screenshots/${projectId}-${Date.now()}.png`;
+
+      // Upload to S3 (implement your S3 upload logic here)
+      const screenshotUrl = await this.uploadToS3(imageBuffer, s3Key);
+
+      return screenshotUrl;
+    } catch (error) {
+      console.error('Screenshot capture failed:', error);
+      throw new Error('Failed to capture screenshot');
+    }
+  }
+
+  /**
+   * Upload screenshot to S3
+   */
+  private async uploadToS3(buffer: Buffer, key: string): Promise<string> {
+    try {
+      const bucketName = 'pretty-website-screenshots';
+
+      console.log(`📤 Uploading screenshot to S3: s3://${bucketName}/${key}`);
+
+      const command = new PutObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+        Body: buffer,
+        ContentType: 'image/png',
+        ACL: 'public-read', // Make the screenshot publicly accessible
+        Metadata: {
+          uploadedAt: new Date().toISOString(),
+          source: 'container-screenshot',
+        },
+      });
+
+      await this.s3Client.send(command);
+
+      // Return the public URL
+      const region = this.configService.get('aws.region');
+      const screenshotUrl = `https://${bucketName}.s3.${region}.amazonaws.com/${key}`;
+
+      console.log(`✅ Screenshot uploaded successfully: ${screenshotUrl}`);
+
+      return screenshotUrl;
+    } catch (error) {
+      console.error('❌ S3 upload failed:', error);
+      throw new Error(`Failed to upload screenshot to S3: ${error.message}`);
     }
   }
 

@@ -67,4 +67,18 @@ export class ECSController {
     const result = await this.ecsService.handleProjectStatusUpdate(statusData);
     return result;
   }
+
+  @Post('take-screenshot')
+  @HttpCode(HttpStatus.OK)
+  async takeScreenshot(
+    @Body() screenshotData: { projectId: string; userId: string; url: string },
+  ): Promise<{
+    success: boolean;
+    screenshotUrl?: string;
+    message: string;
+  }> {
+    console.log('📸 Taking screenshot for project:', screenshotData.projectId);
+    const result = await this.ecsService.takeProjectScreenshot(screenshotData);
+    return result;
+  }
 }
