@@ -1255,7 +1255,6 @@ export class ECSService {
         Key: key,
         Body: buffer,
         ContentType: 'image/png',
-        ACL: 'public-read', // Make the screenshot publicly accessible
         Metadata: {
           uploadedAt: new Date().toISOString(),
           source: 'container-screenshot',
