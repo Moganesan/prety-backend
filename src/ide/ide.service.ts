@@ -1,15 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ECSService } from '../ecs/ecs.service';
+import { ProjectStatus } from '@prisma/client';
 import axios, { AxiosResponse } from 'axios';
 
 @Injectable()
 export class IDEService {
   private readonly logger = new Logger(IDEService.name);
 
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ecsService: ECSService,
+  ) { }
 
   async getContainerStatus(projectId: string) {
     try {
+      // First get basic project info from database
       const project = await this.prisma.project.findUnique({
         where: { id: projectId },
         select: {
@@ -28,16 +34,49 @@ export class IDEService {
         throw new Error('Project not found');
       }
 
-      return {
-        projectId: project.id,
-        status: project.deploymentStatus,
-        publicUrl: project.publicUrl,
-        taskArn: project.taskArn,
-        serviceName: project.serviceName,
-        clusterName: project.clusterName,
-        createdAt: project.createdAt,
-        updatedAt: project.updatedAt,
-      };
+      // Get real-time status from AWS via ECS service
+      const ecsStatus = await this.ecsService.getContainerStatus(projectId);
+      
+      if (ecsStatus) {
+        // Use real-time AWS status and update database if different
+        if (ecsStatus.status !== project.deploymentStatus) {
+          this.logger.log(`Status mismatch detected for project ${projectId}. DB: ${project.deploymentStatus}, AWS: ${ecsStatus.status}. Updating database.`);
+          
+          // Update database with real AWS status
+          await this.prisma.project.update({
+            where: { id: projectId },
+            data: {
+              deploymentStatus: ecsStatus.status as ProjectStatus,
+              updatedAt: new Date(),
+            },
+          });
+        }
+
+        return {
+          projectId: project.id,
+          status: ecsStatus.status, // Use real AWS status
+          publicUrl: project.publicUrl,
+          taskArn: project.taskArn,
+          serviceName: project.serviceName,
+          clusterName: project.clusterName,
+          createdAt: project.createdAt,
+          updatedAt: project.updatedAt,
+          logs: ecsStatus.logs, // Include logs from AWS
+        };
+      } else {
+        // Fallback to database status if AWS check fails
+        this.logger.warn(`Could not get real-time status from AWS for project ${projectId}, using database status`);
+        return {
+          projectId: project.id,
+          status: project.deploymentStatus,
+          publicUrl: project.publicUrl,
+          taskArn: project.taskArn,
+          serviceName: project.serviceName,
+          clusterName: project.clusterName,
+          createdAt: project.createdAt,
+          updatedAt: project.updatedAt,
+        };
+      }
     } catch (error) {
       this.logger.error(`Failed to get container status for project ${projectId}:`, error);
       throw error;

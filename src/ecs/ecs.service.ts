@@ -37,6 +37,7 @@ export class ECSService {
   private s3Client: S3Client;
   private clusterName: string;
   private taskDefinitionArn: string;
+  private oldProjectTaskDefinitionArn: string;
   private subnetId: string;
   private securityGroupId: string;
   private hostedZoneId: string;
@@ -76,6 +77,7 @@ export class ECSService {
 
     this.clusterName = this.configService.get('aws.ecsClusterName');
     this.taskDefinitionArn = this.configService.get('aws.ecsTaskDefinitionArn');
+    this.oldProjectTaskDefinitionArn = this.configService.get('aws.ecsOldProjectTaskDefinitionArn');
     this.subnetId = this.configService.get('aws.subnetId');
     this.securityGroupId = this.configService.get('aws.securityGroupId');
     this.hostedZoneId = this.configService.get('aws.hostedZoneId');
@@ -280,38 +282,151 @@ export class ECSService {
   }
 
   /**
-   * Restart a container
+   * Restart a container by creating a new ECS task
    */
   async restartContainer(projectId: string): Promise<ECSContainerResult> {
     try {
-      // 1. Get existing project
+      // 1. Get existing project with all necessary info
       const project = await this.prisma.project.findUnique({
         where: { id: projectId },
-        select: { taskArn: true, deploymentStatus: true },
+        select: { 
+          taskArn: true, 
+          deploymentStatus: true,
+          userId: true,
+          template: true,
+          prompt: true,
+        },
       });
 
-      if (!project?.taskArn) {
-        throw new Error('No container found for this project');
+      if (!project) {
+        throw new Error('Project not found');
       }
 
       // 2. Update project status
       await this.updateProjectStatus(projectId, ProjectStatus.INITIALIZING);
 
-      // 3. Restart the container
-      console.log(`🔄 Restarting container: ${project.taskArn}`);
-      const result = await this.restartStoppedContainer(
-        projectId,
-        project.taskArn,
-        '',
-      );
+      console.log(`🔄 Restarting stopped container by creating new task for project: ${projectId}`);
+      console.log(`   Old taskArn: ${project.taskArn} (stopped)`);
 
-      console.log('✅ Successfully restarted container');
-      return result;
+      // 3. Create new container configuration
+      const config: ECSContainerConfig = {
+        projectId,
+        userId: project.userId,
+        templateName: project.template,
+        prompt: project.prompt,
+      };
+
+      // 4. Launch new ECS task using old-project image (this creates a completely new container)
+      const taskResult = await this.runOldProjectECSTask(config);
+
+      // 5. Update project with new task information
+      await this.updateProjectWithTask(projectId, taskResult.taskArn);
+      await this.updateProjectStatus(projectId, taskResult.status);
+
+      console.log(`✅ Successfully created new container: ${taskResult.taskArn}`);
+      return taskResult;
     } catch (error) {
       console.error('Error restarting container:', error);
       await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
       throw error;
     }
+  }
+
+  /**
+   * Run ECS task for existing projects with old-project image
+   */
+  private async runOldProjectECSTask(
+    config: ECSContainerConfig,
+  ): Promise<ECSContainerResult> {
+    const command = new RunTaskCommand({
+      cluster: this.clusterName,
+      taskDefinition: this.oldProjectTaskDefinitionArn, // Use old-project task definition
+      enableExecuteCommand: true, // Enable execute command for container interactions
+      capacityProviderStrategy: [
+        { capacityProvider: 'FARGATE_SPOT', weight: 1 }, // Use Spot for cost optimization
+        { capacityProvider: 'FARGATE', weight: 0 },
+      ],
+      networkConfiguration: {
+        awsvpcConfiguration: {
+          subnets: [this.subnetId],
+          securityGroups: [this.securityGroupId],
+          assignPublicIp: 'ENABLED', // Enable public IP for direct access
+        },
+      },
+      overrides: {
+        containerOverrides: [
+          {
+            name: 'vite-react-ts',
+            environment: [
+              {
+                name: 'PROJECT_ID',
+                value: config.projectId,
+              },
+              {
+                name: 'USER_ID',
+                value: config.userId,
+              },
+              {
+                name: 'BACKEND_URL',
+                value: this.configService.get('backend.url'),
+              },
+              {
+                name: 'AWS_REGION',
+                value: this.configService.get('aws.region'),
+              },
+              {
+                name: 'DOMAIN_NAME',
+                value: `project-${config.projectId}.${this.domainName}`,
+              },
+              {
+                name: "DEMO_AI",
+                value: process.env.NODE_ENV === 'production' ? 'false' : 'true'
+              }
+              // Note: No TEMPLATE_S3_BUCKET, CLI_TOOL_S3_BUCKET, PROMPT, etc. 
+              // since we're using existing project files from EFS
+            ],
+            memory: parseInt(config.memory || '3072'),
+            cpu: parseInt(config.cpu || '1024'),
+          },
+        ],
+      },
+      tags: [
+        {
+          key: 'ProjectId',
+          value: config.projectId,
+        },
+        {
+          key: 'UserId',
+          value: config.userId,
+        },
+        {
+          key: 'Type',
+          value: 'old-project-container',
+        },
+        {
+          key: 'ContainerType',
+          value: 'existing-project-restart',
+        },
+      ],
+    });
+
+    const response = await this.ecsClient.send(command);
+
+    const task = response.tasks?.[0];
+
+    if (!task?.taskArn) {
+      throw new Error('Failed to launch ECS task for existing project');
+    }
+
+    // Get the actual status from the ECS response
+    const actualStatus = task.lastStatus || 'PENDING';
+
+    return {
+      taskArn: task.taskArn,
+      clusterName: this.clusterName,
+      status: actualStatus as ProjectStatus,
+      publicUrl: undefined, // You will implement your own approach
+    };
   }
 
   /**
@@ -640,6 +755,8 @@ export class ECSService {
 
   /**
    * Restart stopped container
+   * @deprecated This method is flawed - it tries to execute commands on a stopped container,
+   * which will always fail. Use restartContainer() instead, which creates a new task.
    */
   private async restartStoppedContainer(
     projectId: string,
