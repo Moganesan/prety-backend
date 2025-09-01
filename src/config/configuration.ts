@@ -43,6 +43,7 @@ export default () => ({
     s3Bucket: process.env.AWS_S3_BUCKET,
     ecsClusterName: process.env.AWS_ECS_CLUSTER_NAME,
     ecsTaskDefinitionArn: process.env.AWS_ECS_TASK_DEFINITION_ARN,
+    ecsOldProjectTaskDefinitionArn: process.env.AWS_ECS_OLD_PROJECT_TASK_DEFINITION_ARN,
     subnetId: process.env.AWS_SUBNET_ID,
     securityGroupId: process.env.AWS_SECURITY_GROUP_ID,
     // Route 53 configuration for domain assignment
