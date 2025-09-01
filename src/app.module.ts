@@ -16,7 +16,7 @@ import { TemplatesModule } from './templates/templates.module';
 import { ProjectsModule } from './projects/projects.module';
 import { IDEModule } from './ide/ide.module';
 import { ChatModule } from './chat/chat.module';
-
+import { PaymentsModule } from './payments/payments.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -94,6 +94,11 @@ import { ChatModule } from './chat/chat.module';
         AWS_EFS_ACCESS_POINT_ID: Joi.string().optional(),
         EFS_MOUNT_PATH: Joi.string().default('/app/efs-mount'),
         EFS_PROJECT_PATH: Joi.string().default('/app/project'),
+        // Payments
+        RAZORPAY_KEY_ID: Joi.string().required(),
+        RAZORPAY_KEY_SECRET: Joi.string().required(),
+        RAZORPAY_WEBHOOK_SECRET: Joi.string().required(),
+        RAZORPAY_CALLBACK_URL: Joi.string().required(),
       }),
     }),
     MailerModule.forRootAsync({
@@ -162,6 +167,7 @@ import { ChatModule } from './chat/chat.module';
     ProjectsModule,
     IDEModule,
     ChatModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],

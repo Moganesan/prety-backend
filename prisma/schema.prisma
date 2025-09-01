@@ -29,6 +29,7 @@ model User {
   projects      Project[]
   aiGenerations AIGeneration[]
   userChats     UserChat[]
+  payments      Payment[]
 
   @@map("users")
 }
@@ -186,4 +187,57 @@ enum AIResponseType {
   TOOL_CALL
   GENERATION
   COMPLETION
+}
+
+// Payment processing models
+enum PaymentStatus {
+  CREATED
+  ATTEMPTED
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model Pricing {
+  id        String    @id @default(cuid())
+  name      String
+  amount    Int
+  period    Period
+  description String?
+  currency  String    @db.VarChar(10)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  notes     Json?
+  Payment   Payment[]
+
+  @@index([name])
+  @@index([period])
+  @@unique([name, period], name: "pricing_name_period")
+}
+
+enum Period {
+  MONTHLY
+  YEARLY
+}
+
+model Payment {
+  id                          String        @id @default(cuid())
+  userId                      String
+  user                        User          @relation(fields: [userId], references: [id])
+  amount                      Int // Amount in the smallest currency unit (e.g., paise)
+  currency                    String        @db.VarChar(10)
+  status                      PaymentStatus @default(CREATED)
+  pricingId                   String
+  pricing                     Pricing       @relation(fields: [pricingId], references: [id])
+  // Payment Link fields
+  razorpayPaymentLinkId       String?
+  razorpayPaymentLinkShortUrl String?
+  razorpayPaymentLinkStatus   String?       @db.VarChar(20)
+  receipt                     String?
+  notes                       Json?
+  errorMessage                String?
+  createdAt                   DateTime      @default(now())
+  updatedAt                   DateTime      @updatedAt
+
+  @@index([userId])
 }

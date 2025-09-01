@@ -2,6 +2,7 @@ import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
+import { raw as expressRaw } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module';
 
@@ -12,6 +13,8 @@ async function bootstrap() {
 
   app.use(cookieParser(configService.get('cookie.secret')));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  // Raw body for Razorpay webhook signature verification
+  app.use('/payments/webhook', expressRaw({ type: '*/*' }));
 
   // Simple request logging middleware
   app.use((req, res, next) => {

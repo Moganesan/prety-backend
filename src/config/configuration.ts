@@ -55,6 +55,14 @@ export default () => ({
     // Backend URL for project updates
     backendUrl: process.env.BACKEND_URL || `http://localhost:${process.env.PORT || 3001}`,
   },
+  payments: {
+    razorpay: {
+      keyId: process.env.RAZORPAY_KEY_ID,
+      keySecret: process.env.RAZORPAY_KEY_SECRET,
+      webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
+      callbackUrl: process.env.RAZORPAY_CALLBACK_URL,
+    },
+  },
   cliTool: {
     s3Bucket: process.env.CLI_TOOL_S3_BUCKET,
     s3Key: process.env.CLI_TOOL_S3_KEY,
