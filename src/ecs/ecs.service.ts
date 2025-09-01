@@ -563,7 +563,13 @@ export class ECSService {
     const task = response.tasks?.[0];
 
     if (!task) {
-      throw new Error('Task not found');
+      return {
+        taskArn: taskArn,
+        clusterName: this.clusterName,
+        status: 'STOPPED',
+        publicUrl: undefined,
+        logs: undefined,
+      }
     }
 
     return {
@@ -627,13 +633,15 @@ export class ECSService {
     projectId: string,
     taskArn: string,
     publicUrl?: string,
+    previewUrl?: string,
   ): Promise<void> {
     await this.prisma.project.update({
       where: { id: projectId },
       data: {
         taskArn,
         clusterName: this.clusterName,
-        publicUrl: publicUrl || undefined,
+        publicUrl: publicUrl === undefined ? null : publicUrl,  // ✅ Explicitly handle null
+        previewUrl: previewUrl === undefined ? null : previewUrl, // ✅ Explicitly handle null
         updatedAt: new Date(),
       },
     });
