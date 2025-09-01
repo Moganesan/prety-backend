@@ -55,12 +55,11 @@ model Project {
   aiGenerations AIGeneration[]
 
   // ECS Container fields
-  taskArn          String? // ECS task ARN
-  serviceName      String? // ECS service name
-  clusterName      String? // ECS cluster name
-  deploymentStatus ProjectStatus? // 'INITIALIZING', 'PENDING', 'RUNNING', 'STOPPED', 'FAILED', 'MODIFYING'
-  publicUrl        String? // Public URL of deployed website
-  previewUrl       String? // Preview URL of deployed website
+  taskArn     String? // ECS task ARN
+  serviceName String? // ECS service name
+  clusterName String? // ECS cluster name
+  publicUrl   String? // Public URL of deployed website
+  previewUrl  String? // Preview URL of deployed website
 
   // EFS Backup fields
   lastBackupAt  DateTime? @map("last_backup_at")

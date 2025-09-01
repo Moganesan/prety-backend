@@ -6,6 +6,7 @@ import { exec } from 'child_process';
 import { promisify } from 'util';
 import * as fs from 'fs';
 import * as path from 'path';
+import { ECSService } from '../ecs/ecs.service';
 
 const execAsync = promisify(exec);
 
@@ -15,8 +16,9 @@ export class EFSBackupService {
   private readonly s3Client: S3Client;
 
   constructor(
-    private configService: ConfigService,
-    private prisma: PrismaService,
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+    private readonly ecsService: ECSService,
   ) {
     this.s3Client = new S3Client({
       region: this.configService.get('AWS_REGION', 'ap-south-1'),
@@ -61,7 +63,7 @@ export class EFSBackupService {
       // Upload to S3
       this.logger.log(`Uploading backup to S3: ${backupKey}`);
       const fileStream = fs.createReadStream(tempBackupPath);
-      
+
       await this.s3Client.send(
         new PutObjectCommand({
           Bucket: this.configService.get('S3_BACKUP_BUCKET'),
@@ -93,7 +95,7 @@ export class EFSBackupService {
       return backupKey;
     } catch (error) {
       this.logger.error(`Backup failed for project ${projectId}:`, error);
-      
+
       // Update database with backup failure
       await this.prisma.project.update({
         where: { id: projectId },
@@ -116,7 +118,7 @@ export class EFSBackupService {
 
       // Download backup from S3
       const tempBackupPath = `/tmp/restore-${projectId}.tar.gz`;
-      
+
       await execAsync(
         `aws s3 cp s3://${this.configService.get('S3_BACKUP_BUCKET')}/${backupS3Key} ${tempBackupPath}`
       );
@@ -144,7 +146,7 @@ export class EFSBackupService {
       this.logger.log(`Restore completed for project ${projectId}`);
     } catch (error) {
       this.logger.error(`Restore failed for project ${projectId}:`, error);
-      
+
       // Update database with restore failure
       await this.prisma.project.update({
         where: { id: projectId },
@@ -164,7 +166,7 @@ export class EFSBackupService {
   async listBackups(projectId: string): Promise<any[]> {
     try {
       const { execSync } = require('child_process');
-      
+
       const result = execSync(
         `aws s3 ls s3://${this.configService.get('S3_BACKUP_BUCKET')}/backups/${projectId}/ --recursive --output json`,
         { encoding: 'utf8' }
@@ -185,14 +187,28 @@ export class EFSBackupService {
     try {
       this.logger.log('Starting scheduled backup for all projects');
 
+      // Get all projects and filter by real-time AWS status
       const projects = await this.prisma.project.findMany({
         where: {
-          deploymentStatus: 'RUNNING',
+          taskArn: { not: null }, // Only projects with active containers
         },
-        select: { id: true },
+        select: { id: true, taskArn: true },
       });
 
+      // Filter to only running projects using AWS ECS status
+      const runningProjects = [];
       for (const project of projects) {
+        try {
+          const status = await this.ecsService.getProjectStatus(project.id);
+          if (status === 'RUNNING') {
+            runningProjects.push(project);
+          }
+        } catch (error) {
+          console.warn(`Could not get status for project ${project.id}:`, error);
+        }
+      }
+
+      for (const project of runningProjects) {
         try {
           await this.backupProject(project.id);
           this.logger.log(`Scheduled backup completed for project ${project.id}`);

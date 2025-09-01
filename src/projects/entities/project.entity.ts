@@ -45,9 +45,6 @@ export class Project {
   clusterName?: string;
 
   @Field({ nullable: true })
-  deploymentStatus?: string;
-
-  @Field({ nullable: true })
   publicUrl?: string;
 
   @Field({ nullable: true })

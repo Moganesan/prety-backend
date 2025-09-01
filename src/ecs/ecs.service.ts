@@ -93,10 +93,7 @@ export class ECSService {
   ): Promise<ECSContainerResult> {
     try {
       // 1. Update project status to initializing
-      await this.updateProjectStatus(
-        config.projectId,
-        ProjectStatus.INITIALIZING,
-      );
+      // Status will be managed by AWS ECS - no need to update database
 
       // 2. Launch ECS task (uses existing task definition with EFS)
       const taskResult = await this.runECSTask(config);
@@ -104,7 +101,7 @@ export class ECSService {
       // 3. Update project with task information
       const subdomain = `project-${config.projectId}.${this.domainName}`;
       await this.updateProjectWithTask(config.projectId, taskResult.taskArn);
-      await this.updateProjectStatus(config.projectId, taskResult.status);
+      // Status will be managed by AWS ECS - no need to update database
 
       return {
         ...taskResult,
@@ -114,7 +111,7 @@ export class ECSService {
       console.error('Error creating ECS container:', error);
 
       // Update project status to failed
-      await this.updateProjectStatus(config.projectId, ProjectStatus.FAILED);
+      // Status will be managed by AWS ECS - no need to update database
       throw error;
     }
   }
@@ -135,7 +132,6 @@ export class ECSService {
           template: true,
           prompt: true,
           userId: true,
-          deploymentStatus: true,
         },
       });
 
@@ -149,14 +145,14 @@ export class ECSService {
         return {
           taskArn: project.taskArn || '',
           clusterName: this.clusterName,
-          status: project.deploymentStatus as ProjectStatus,
+          status: 'UNKNOWN' as ProjectStatus,
           publicUrl: undefined,
         };
       }
       this.projectModificationLocks.add(projectId);
 
       // 3. Update project status
-      await this.updateProjectStatus(projectId, ProjectStatus.MODIFYING);
+      // Status will be managed by AWS ECS - no need to update database
 
       // 4. Check if we have a running container with existing project
       const hasRunningProject = await this.checkRunningProjectSetup(
@@ -190,7 +186,7 @@ export class ECSService {
       }
     } catch (error) {
       console.error('Error modifying project:', error);
-      await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
+      // Status will be managed by AWS ECS - no need to update database
       throw error;
     } finally {
       // Release idempotency lock
@@ -205,7 +201,7 @@ export class ECSService {
     try {
       const project = await this.prisma.project.findUnique({
         where: { id: projectId },
-        select: { taskArn: true, deploymentStatus: true, publicUrl: true },
+        select: { taskArn: true, publicUrl: true },
       });
 
       if (!project?.taskArn) {
@@ -218,7 +214,7 @@ export class ECSService {
         projectId,
         taskArn: project.taskArn,
         status: taskStatus.status,
-        publicUrl: undefined, // You will implement your own approach
+        publicUrl: project.publicUrl,
         logs: taskStatus.logs,
         lastUpdated: new Date(),
       };
@@ -243,7 +239,7 @@ export class ECSService {
       }
 
       await this.stopTask(project.taskArn);
-      await this.updateProjectStatus(projectId, ProjectStatus.STOPPED);
+      // Status will be managed by AWS ECS - no need to update database
     } catch (error) {
       console.error('Error stopping container:', error);
       throw error;
@@ -289,9 +285,8 @@ export class ECSService {
       // 1. Get existing project with all necessary info
       const project = await this.prisma.project.findUnique({
         where: { id: projectId },
-        select: { 
-          taskArn: true, 
-          deploymentStatus: true,
+        select: {
+          taskArn: true,
           userId: true,
           template: true,
           prompt: true,
@@ -302,8 +297,7 @@ export class ECSService {
         throw new Error('Project not found');
       }
 
-      // 2. Update project status
-      await this.updateProjectStatus(projectId, ProjectStatus.INITIALIZING);
+      // 2. Status will be managed by AWS ECS - no need to update database
 
       console.log(`🔄 Restarting stopped container by creating new task for project: ${projectId}`);
       console.log(`   Old taskArn: ${project.taskArn} (stopped)`);
@@ -321,13 +315,13 @@ export class ECSService {
 
       // 5. Update project with new task information
       await this.updateProjectWithTask(projectId, taskResult.taskArn);
-      await this.updateProjectStatus(projectId, taskResult.status);
+      // Status will be managed by AWS ECS - no need to update database
 
       console.log(`✅ Successfully created new container: ${taskResult.taskArn}`);
       return taskResult;
     } catch (error) {
       console.error('Error restarting container:', error);
-      await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
+      // Status will be managed by AWS ECS - no need to update database
       throw error;
     }
   }
@@ -624,24 +618,10 @@ export class ECSService {
     return projectTag?.value || 'unknown';
   }
 
-  /**
-   * Update project status
-   */
-  private async updateProjectStatus(
-    projectId: string,
-    status: ProjectStatus,
-  ): Promise<void> {
-    await this.prisma.project.update({
-      where: { id: projectId },
-      data: {
-        deploymentStatus: status,
-        updatedAt: new Date(),
-      },
-    });
-  }
+
 
   /**
-   * Update project with task information
+   * Update project with task information (without status)
    */
   private async updateProjectWithTask(
     projectId: string,
@@ -653,7 +633,6 @@ export class ECSService {
       data: {
         taskArn,
         clusterName: this.clusterName,
-        deploymentStatus: ProjectStatus.PENDING,
         publicUrl: publicUrl || undefined,
         updatedAt: new Date(),
       },
@@ -737,7 +716,7 @@ export class ECSService {
       }
 
       // 4. Update project status to RUNNING
-      await this.updateProjectStatus(projectId, ProjectStatus.RUNNING);
+      // Status will be managed by AWS ECS - no need to update database
 
       // 5. Return the existing container info
       return {
@@ -748,7 +727,7 @@ export class ECSService {
       };
     } catch (error) {
       console.error('Error modifying existing container:', error);
-      await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
+      // Status will be managed by AWS ECS - no need to update database
       throw error;
     }
   }
@@ -792,7 +771,7 @@ export class ECSService {
       await this.ecsClient.send(command);
 
       // 5. Update project status to RUNNING
-      await this.updateProjectStatus(projectId, ProjectStatus.RUNNING);
+      // Status will be managed by AWS ECS - no need to update database
 
       // 6. Return the existing container info
       const taskStatus = await this.getTaskStatus(taskArn);
@@ -804,7 +783,7 @@ export class ECSService {
       };
     } catch (error) {
       console.error('Error restarting stopped container:', error);
-      await this.updateProjectStatus(projectId, ProjectStatus.FAILED);
+      // Status will be managed by AWS ECS - no need to update database
       throw error;
     }
   }
@@ -1006,7 +985,7 @@ export class ECSService {
 
       if (project?.taskArn) {
         await this.stopTask(project.taskArn);
-        await this.updateProjectStatus(projectId, ProjectStatus.STOPPED);
+        // Status will be managed by AWS ECS - no need to update database
         console.log(`Stopped idle project: ${projectId}`);
       }
     } catch (error) {
@@ -1060,9 +1039,8 @@ export class ECSService {
         throw new Error('Invalid webhook data: missing projectId');
       }
 
-      // Update project with status information
+      // Update project with container information (status managed by AWS ECS)
       const updateData: Partial<Project> = {
-        deploymentStatus: ProjectStatus.RUNNING, // Always set to RUNNING when container is ready
         updatedAt: new Date(),
       };
 
@@ -1172,96 +1150,8 @@ export class ECSService {
     }
   }
 
-  /**
-   * Handle project status update from container
-   */
-  async handleProjectStatusUpdate(statusData: {
-    projectId: string;
-    userId: string;
-    status: string;
-    timestamp: string;
-    message?: string;
-  }): Promise<{
-    success: boolean;
-    message: string;
-  }> {
-    try {
-      console.log('📊 Processing project status update:', {
-        projectId: statusData.projectId,
-        status: statusData.status,
-        userId: statusData.userId,
-      });
 
-      // Validate the status data
-      if (!statusData.projectId || !statusData.userId || !statusData.status) {
-        throw new Error('Invalid status update data: missing required fields');
-      }
 
-      // Verify project ownership
-      const project = await this.prisma.project.findFirst({
-        where: {
-          id: statusData.projectId,
-          userId: statusData.userId
-        },
-      });
-
-      if (!project) {
-        throw new Error('Project not found or access denied');
-      }
-
-      // Map container status to ProjectStatus enum
-      let projectStatus: ProjectStatus;
-      switch (statusData.status.toLowerCase()) {
-        case 'running':
-          projectStatus = ProjectStatus.RUNNING;
-          break;
-        case 'building':
-          projectStatus = ProjectStatus.BUILDING;
-          break;
-        case 'failed':
-        case 'error':
-          projectStatus = ProjectStatus.FAILED;
-          break;
-        case 'stopped':
-          projectStatus = ProjectStatus.STOPPED;
-          break;
-        case 'pending':
-          projectStatus = ProjectStatus.PENDING;
-          break;
-        case 'initializing':
-          projectStatus = ProjectStatus.INITIALIZING;
-          break;
-        case 'modifying':
-          projectStatus = ProjectStatus.MODIFYING;
-          break;
-        default:
-          console.warn(`Unknown status: ${statusData.status}, defaulting to PENDING`);
-          projectStatus = ProjectStatus.PENDING;
-      }
-
-      // Update project status
-      await this.prisma.project.update({
-        where: { id: statusData.projectId },
-        data: {
-          deploymentStatus: projectStatus,
-          updatedAt: new Date(),
-        },
-      });
-
-      console.log(`✅ Updated project ${statusData.projectId} status to ${projectStatus}`);
-
-      return {
-        success: true,
-        message: `Project status updated to ${projectStatus}`,
-      };
-    } catch (error) {
-      console.error('Error handling project status update:', error);
-      return {
-        success: false,
-        message: `Failed to update project status: ${error.message}`,
-      };
-    }
-  }
 
   /**
    * Take screenshot of project website
@@ -1430,6 +1320,51 @@ export class ECSService {
     } catch (error) {
       console.error('Error creating DNS record:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Get real-time project status from AWS ECS
+   */
+  async getProjectStatus(projectId: string): Promise<ProjectStatus> {
+    try {
+      const project = await this.prisma.project.findUnique({
+        where: { id: projectId },
+        select: { taskArn: true }
+      });
+
+      if (!project?.taskArn) {
+        return ProjectStatus.PROVISIONING;
+      }
+
+      // Always get fresh status from AWS ECS
+      const taskStatus = await this.getTaskStatus(project.taskArn);
+      return this.mapECSTaskStatus(taskStatus.status);
+    } catch (error) {
+      console.error('Error getting project status from ECS:', error);
+      return ProjectStatus.FAILED;
+    }
+  }
+
+  /**
+   * Map ECS task status to ProjectStatus enum
+   */
+  private mapECSTaskStatus(ecsStatus: string): ProjectStatus {
+    switch (ecsStatus?.toLowerCase()) {
+      case 'running':
+        return ProjectStatus.RUNNING;
+      case 'pending':
+        return ProjectStatus.PENDING;
+      case 'stopped':
+        return ProjectStatus.STOPPED;
+      case 'failed':
+        return ProjectStatus.FAILED;
+      case 'stopping':
+        return ProjectStatus.STOPPED;
+      case 'starting':
+        return ProjectStatus.PENDING;
+      default:
+        return ProjectStatus.PROVISIONING;
     }
   }
 }

@@ -14,10 +14,12 @@ import { PaginationInput } from './dto/pagination.input';
 import { ProjectDeploymentStatus } from '../ecs/entities/ecs-container.entity';
 import { ProjectModification } from '../ecs/entities/project-modification.entity';
 import { AIGeneration } from '../ecs/entities/ai-generation.entity';
+import { ECSService } from '../ecs/ecs.service';
+import { ForbiddenException } from '@nestjs/common';
 
 @Resolver(() => Project)
 export class ProjectsResolver {
-  constructor(private readonly projectsService: ProjectsService) { }
+  constructor(private readonly projectsService: ProjectsService, private readonly ecsService: ECSService) { }
 
   @Mutation(() => CreateProjectResult)
   @UseGuards(AuthGuard, CreditBalanceGuard)
@@ -87,8 +89,15 @@ export class ProjectsResolver {
   async getProjectStatus(
     @Args('projectId') projectId: string,
     @CurrentUser() user: UserContext,
-  ) {
-    return this.projectsService.getProjectStatus(user.id, projectId);
+  ): Promise<ProjectDeploymentStatus | null> {
+    // Verify project ownership
+    const project = await this.projectsService.getProject(user.id, projectId);
+    if (!project || project.userId !== user.id) {
+      throw new ForbiddenException('Project not found or access denied');
+    }
+
+    // Get real-time status from AWS ECS
+    return this.ecsService.getContainerStatus(projectId);
   }
 
   @Mutation(() => ProjectDeploymentStatus)
@@ -96,8 +105,18 @@ export class ProjectsResolver {
   async restartProject(
     @Args('projectId') projectId: string,
     @CurrentUser() user: UserContext,
-  ) {
-    return this.projectsService.restartProject(user.id, projectId);
+  ): Promise<ProjectDeploymentStatus> {
+    // Verify project ownership
+    const project = await this.projectsService.getProject(user.id, projectId);
+    if (!project || project.userId !== user.id) {
+      throw new ForbiddenException('Project not found or access denied');
+    }
+
+    // Restart container using ECS service
+    const result = await this.ecsService.restartContainer(projectId);
+
+    // Return the container status after restart
+    return this.ecsService.getContainerStatus(projectId);
   }
 
   @Query(() => [ProjectModification])

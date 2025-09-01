@@ -20,7 +20,6 @@ export class IDEService {
         where: { id: projectId },
         select: {
           id: true,
-          deploymentStatus: true,
           publicUrl: true,
           taskArn: true,
           serviceName: true,
@@ -36,21 +35,9 @@ export class IDEService {
 
       // Get real-time status from AWS via ECS service
       const ecsStatus = await this.ecsService.getContainerStatus(projectId);
-      
+
       if (ecsStatus) {
-        // Use real-time AWS status and update database if different
-        if (ecsStatus.status !== project.deploymentStatus) {
-          this.logger.log(`Status mismatch detected for project ${projectId}. DB: ${project.deploymentStatus}, AWS: ${ecsStatus.status}. Updating database.`);
-          
-          // Update database with real AWS status
-          await this.prisma.project.update({
-            where: { id: projectId },
-            data: {
-              deploymentStatus: ecsStatus.status as ProjectStatus,
-              updatedAt: new Date(),
-            },
-          });
-        }
+        // Use real-time AWS status (no database updates needed)
 
         return {
           projectId: project.id,
@@ -64,11 +51,11 @@ export class IDEService {
           logs: ecsStatus.logs, // Include logs from AWS
         };
       } else {
-        // Fallback to database status if AWS check fails
-        this.logger.warn(`Could not get real-time status from AWS for project ${projectId}, using database status`);
+        // Fallback to unknown status if AWS check fails
+        this.logger.warn(`Could not get real-time status from AWS for project ${projectId}`);
         return {
           projectId: project.id,
-          status: project.deploymentStatus,
+          status: 'UNKNOWN',
           publicUrl: project.publicUrl,
           taskArn: project.taskArn,
           serviceName: project.serviceName,

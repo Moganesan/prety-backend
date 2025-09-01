@@ -25,7 +25,6 @@ export class ProjectsService {
         name: data.name || null, // Allow null name - can be set later
         prompt: data.prompt,
         template: data.template || 'vite-react-ts', // Default template
-        deploymentStatus: ProjectStatus.INITIALIZING,
         aiModel: 'claude-4-sonnet', // Default AI model
         description: data.prompt, // Use prompt as description initially
       },
@@ -55,7 +54,6 @@ export class ProjectsService {
       data: {
         taskArn: containerResult.taskArn,
         clusterName: containerResult.clusterName,
-        deploymentStatus: containerResult.status,
         publicUrl: containerResult.publicUrl,
       },
     });
@@ -88,7 +86,7 @@ export class ProjectsService {
     // 2. Update project status to modifying
     await this.prisma.project.update({
       where: { id: projectId },
-      data: { deploymentStatus: ProjectStatus.MODIFYING },
+      data: { updatedAt: new Date() },
     });
 
     try {
@@ -108,7 +106,6 @@ export class ProjectsService {
       await this.prisma.project.update({
         where: { id: projectId },
         data: {
-          deploymentStatus: ProjectStatus.RUNNING,
           updatedAt: new Date(),
         },
       });
@@ -129,7 +126,7 @@ export class ProjectsService {
       // 6. Update project status to failed if modification fails
       await this.prisma.project.update({
         where: { id: projectId },
-        data: { deploymentStatus: ProjectStatus.FAILED },
+        data: { updatedAt: new Date() },
       });
       throw error;
     }
@@ -237,24 +234,7 @@ export class ProjectsService {
     }
   }
 
-  async getProjectStatus(userId: string, projectId: string) {
-    // 1. Verify project ownership
-    const project = await this.prisma.project.findFirst({
-      where: { id: projectId, userId },
-    });
 
-    if (!project) {
-      throw new Error('Project not found or access denied');
-    }
-
-    return {
-      projectId,
-      taskArn: project.taskArn,
-      status: project.deploymentStatus,
-      publicUrl: project.publicUrl,
-      lastUpdated: project.updatedAt,
-    };
-  }
 
   async restartProject(userId: string, projectId: string) {
     // 1. Verify project ownership
@@ -275,7 +255,7 @@ export class ProjectsService {
       data: {
         taskArn: containerResult.taskArn,
         clusterName: containerResult.clusterName,
-        deploymentStatus: containerResult.status,
+        // Status managed by AWS ECS - no need to store in database
         publicUrl: containerResult.publicUrl,
         updatedAt: new Date(),
       },

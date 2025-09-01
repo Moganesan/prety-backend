@@ -11,14 +11,6 @@ interface ContainerReadyWebhookDto {
   timestamp: string;
 }
 
-interface UpdateProjectStatusDto {
-  projectId: string;
-  userId: string;
-  status: string;
-  timestamp: string;
-  message?: string;
-}
-
 @Controller('api/ecs')
 export class ECSController {
   constructor(private readonly ecsService: ECSService) { }
@@ -51,32 +43,11 @@ export class ECSController {
     return result;
   }
 
-  @Post('update-project-status')
-  @HttpCode(HttpStatus.OK)
-  async updateProjectStatus(
-    @Body() statusData: UpdateProjectStatusDto,
-  ): Promise<{
-    success: boolean;
-    message: string;
-  }> {
-    console.log('📊 Received project status update:', {
-      projectId: statusData.projectId,
-      status: statusData.status,
-      userId: statusData.userId,
-    });
-    const result = await this.ecsService.handleProjectStatusUpdate(statusData);
-    return result;
-  }
-
   @Post('take-screenshot')
   @HttpCode(HttpStatus.OK)
   async takeScreenshot(
     @Body() screenshotData: { projectId: string; userId: string; url: string },
-  ): Promise<{
-    success: boolean;
-    screenshotUrl?: string;
-    message: string;
-  }> {
+  ): Promise<{ success: boolean; screenshotUrl?: string; message: string; }> {
     console.log('📸 Taking screenshot for project:', screenshotData.projectId);
     const result = await this.ecsService.takeProjectScreenshot(screenshotData);
     return result;
