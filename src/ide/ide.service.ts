@@ -21,6 +21,7 @@ export class IDEService {
         select: {
           id: true,
           publicUrl: true,
+          previewUrl: true,
           taskArn: true,
           serviceName: true,
           clusterName: true,
@@ -43,6 +44,7 @@ export class IDEService {
           projectId: project.id,
           status: ecsStatus.status, // Use real AWS status
           publicUrl: project.publicUrl,
+          previewUrl: project.previewUrl,
           taskArn: project.taskArn,
           serviceName: project.serviceName,
           clusterName: project.clusterName,
@@ -57,6 +59,7 @@ export class IDEService {
           projectId: project.id,
           status: 'UNKNOWN',
           publicUrl: project.publicUrl,
+          previewUrl: project.previewUrl,
           taskArn: project.taskArn,
           serviceName: project.serviceName,
           clusterName: project.clusterName,
@@ -73,7 +76,7 @@ export class IDEService {
   private async makeContainerRequest(projectId: string, endpoint: string, method: string = 'GET', body?: any) {
     try {
       const container = await this.getContainerStatus(projectId);
-      if (!container.publicUrl) {
+      if (!container.publicUrl || !container.previewUrl || container.publicUrl == "" || container.previewUrl == "") {
         throw new Error('Container not accessible');
       }
 
