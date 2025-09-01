@@ -52,7 +52,6 @@ type Project {
   cost: Float
   taskArn: String
   clusterName: String
-  deploymentStatus: String
   publicUrl: String
   previewUrl: String
   createdAt: DateTime!
