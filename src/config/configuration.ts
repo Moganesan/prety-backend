@@ -61,6 +61,8 @@ export default () => ({
       keySecret: process.env.RAZORPAY_KEY_SECRET,
       webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET,
       callbackUrl: process.env.RAZORPAY_CALLBACK_URL,
+      usdInrRate: process.env.RAZORPAY_USD_INR_RATE || 86,
+      creditsPerUsd: process.env.RAZORPAY_CREDITS_PER_USD || 5,
     },
   },
   cliTool: {

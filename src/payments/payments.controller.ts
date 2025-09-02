@@ -50,17 +50,6 @@ export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
   @UseGuards(AuthGuard)
-  @Post('verify')
-  async verify(@Body() body: VerifyPaymentDto) {
-    return this.payments.verifySignatureAndMarkPaid({
-      paymentId: body.paymentId,
-      razorpayPaymentLinkId: body.razorpayPaymentLinkId,
-      razorpayOrderId: body.razorpayOrderId,
-      razorpayPaymentLinkStatus: body.razorpayPaymentLinkStatus,
-    });
-  }
-
-  @UseGuards(AuthGuard)
   @Post('create-link')
   async createLink(@Req() req: Request, @Body() body: CreatePaymentLinkDto) {
     const user = (req as any).user;

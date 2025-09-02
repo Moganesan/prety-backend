@@ -31,6 +31,26 @@ export class PaymentsService {
     this.webhookSecret = this.config.get<string>('payments.razorpay.webhookSecret');
   }
 
+  private creditsPerUsd() { return Number(this.config.get<string>('payments.razorpay.creditsPerUsd') || 5); }
+
+  usdFromPayment(amount: number, currency: string) {
+    if (currency === 'USD') return amount / 100; // Razorpay smallest unit
+    const rate = Number(this.config.get<string>('payments.razorpay.usdInrRate') || 86);
+    if (currency === 'INR') return (amount / 100) / rate;
+    return amount / 100; // fallback
+  }
+
+  async creditUserForPayment(userId: string, amount: number, currency: string) {
+    const usd = this.usdFromPayment(amount, currency);
+    const credits = this.toCredits(usd);
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { creditBalance: { increment: credits } },
+    });
+  }
+
+  toCredits(usd: number) { return usd * this.creditsPerUsd(); }
+
   async createPaymentLink(userId: string, email: string, input: CreatePaymentLinkInput) {
     const pricings = await this.prisma.pricing.findMany({
       where: { name: { equals: input.plan, mode: 'insensitive' }, period: input.period as any },
@@ -100,35 +120,6 @@ export class PaymentsService {
     };
   }
 
-  async verifySignatureAndMarkPaid(args: {
-    paymentId: string; // our payment row id
-    razorpayPaymentLinkId: string;
-    razorpayOrderId: string;
-    razorpayPaymentLinkStatus: string;
-  }) {
-    const generatedSignature = crypto
-      .createHmac('sha256', this.keySecret)
-      .update(`${args.razorpayOrderId}|${args.razorpayPaymentLinkId}`)
-      .digest('hex');
-
-    const isValid = generatedSignature === args.razorpayPaymentLinkStatus;
-    const payment = await this.prisma.payment.findUnique({
-      where: { id: args.paymentId },
-    });
-    if (!payment) {
-      throw new BadRequestException('Payment not found');
-    }
-    const updated = await this.prisma.payment.update({
-      where: { id: args.paymentId },
-      data: {
-        status: isValid ? 'PAID' : 'FAILED',
-        razorpayPaymentLinkId: args.razorpayPaymentLinkId,
-        razorpayPaymentLinkStatus: args.razorpayPaymentLinkStatus,
-      },
-    });
-    return { valid: isValid, payment: updated };
-  }
-
   verifyWebhookSignature(rawBody: Buffer, receivedSignature: string) {
     const expected = crypto
       .createHmac('sha256', this.webhookSecret)
@@ -182,6 +173,8 @@ export class PaymentsService {
         } as any,
       },
     });
+
+    await this.creditUserForPayment(payment.userId, payment.amount, payment.currency);
 
     return { processed: true, linkId, status };
   }
