@@ -67,7 +67,7 @@ export class PaymentsService {
     const payload: any = {
       amount: amountToCharge,
       currency: pricing.currency || 'INR',
-      description: pricing.description || 'Payment',
+      description: pricing.description + "\n" + pricing.period || 'Payment',
       notes: {
         plan: pricing.name,
         period: pricing.period,
