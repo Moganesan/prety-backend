@@ -51,7 +51,7 @@
     "graphql": "^16.11.0",
     "graphql-type-json": "^0.3.2",
     "graphql-yoga": "^5.15.1",
-    "handlebars.adapter": "^4.7.8",
+    "handlebars": "^4.7.8",
     "joi": "^17.13.3",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
