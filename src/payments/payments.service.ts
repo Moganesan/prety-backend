@@ -31,9 +31,9 @@ export class PaymentsService {
     this.webhookSecret = this.config.get<string>('payments.razorpay.webhookSecret');
   }
 
-  async createPaymentLink(userId: string,email: string, input: CreatePaymentLinkInput) {
+  async createPaymentLink(userId: string, email: string, input: CreatePaymentLinkInput) {
     const pricings = await this.prisma.pricing.findMany({
-      where: { name: { equals: input.plan, mode: 'insensitive' } ,period: input.period as any     },
+      where: { name: { equals: input.plan, mode: 'insensitive' }, period: input.period as any },
     });
     if (!pricings.length) {
       throw new BadRequestException('Plan not found');
@@ -43,15 +43,17 @@ export class PaymentsService {
       throw new BadRequestException('Amount must be positive');
     }
 
+    const amountToCharge = pricing.period === 'YEARLY' ? pricing.amount * 12 : pricing.amount;
+
     const payment = await this.prisma.payment.create({
       data: {
         userId: userId,
-        amount: pricing.amount,
+        amount: amountToCharge,
         currency: pricing.currency || 'INR',
         notes: {
           plan: pricing.name,
           period: pricing.period,
-          amount: pricing.amount,
+          amount: amountToCharge,
         },
         pricingId: pricing.id,
       },
@@ -63,13 +65,13 @@ export class PaymentsService {
     };
 
     const payload: any = {
-      amount: pricing.amount,
+      amount: amountToCharge,
       currency: pricing.currency || 'INR',
       description: pricing.description || 'Payment',
       notes: {
         plan: pricing.name,
         period: pricing.period,
-        amount: pricing.amount,
+        amount: amountToCharge,
       },
       callback_url: this.config.get<string>('payments.razorpay.callbackUrl'),
       callback_method: 'get',
