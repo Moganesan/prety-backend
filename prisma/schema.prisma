@@ -199,25 +199,31 @@ enum PaymentStatus {
 }
 
 model Pricing {
-  id        String    @id @default(cuid())
-  name      String
-  amount    Int
-  period    Period
+  id          String    @id @default(cuid())
+  name        String
+  amount      Int
+  period      Period
+  type       PaymentType?
   description String?
-  currency  String    @db.VarChar(10)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  notes     Json?
-  Payment   Payment[]
+  currency    String    @db.VarChar(10)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  notes       Json?
+  Payment     Payment[]
 
+  @@unique([name, period], name: "pricing_name_period")
   @@index([name])
   @@index([period])
-  @@unique([name, period], name: "pricing_name_period")
 }
 
 enum Period {
   MONTHLY
   YEARLY
+}
+
+enum PaymentType {
+  SUBSCRIPTION
+  CREDIT
 }
 
 model Payment {
@@ -226,6 +232,7 @@ model Payment {
   user                        User          @relation(fields: [userId], references: [id])
   amount                      Int // Amount in the smallest currency unit (e.g., paise)
   currency                    String        @db.VarChar(10)
+  type                        PaymentType?
   status                      PaymentStatus @default(CREATED)
   pricingId                   String
   pricing                     Pricing       @relation(fields: [pricingId], references: [id])
