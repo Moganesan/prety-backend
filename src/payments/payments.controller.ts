@@ -74,7 +74,11 @@ export class PaymentsController {
   async webhook(@Req() req: Request, @Headers('x-razorpay-signature') signature: string) {
     const rawBody = (req as any).rawBody || (req as any).body;
     const valid = this.payments.verifyWebhookSignature(rawBody, signature);
-    return { valid };
+    if (!valid) {
+      return { valid: false };
+    }
+    const result = await this.payments.processPaymentLinkWebhook(rawBody);
+    return { valid: true, ...result };
   }
 }
 

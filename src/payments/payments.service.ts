@@ -136,6 +136,55 @@ export class PaymentsService {
       .digest('hex');
     return expected === receivedSignature;
   }
+
+  async processPaymentLinkWebhook(rawBody: Buffer) {
+    const data = JSON.parse(rawBody.toString('utf8'));
+    console.log(data);
+    const event: string = data?.event;
+    const linkEntity = data?.payload?.payment_link?.entity || data?.payload?.payment_link;
+    const linkId: string | undefined = linkEntity?.id;
+    const paymentEntity = data?.payload?.payment?.entity;
+    const razorpayPaymentId: string | undefined = paymentEntity?.id;
+    const linkStatus: string | undefined = linkEntity?.status;
+
+    if (!linkId) {
+      return { processed: false, reason: 'missing_link_id' };
+    }
+
+    // Map Razorpay payment link events/statuses to our PaymentStatus
+    let status: 'PAID' | 'FAILED' | 'ATTEMPTED' | 'CREATED' = 'ATTEMPTED';
+    if (event === 'payment_link.paid' || linkStatus === 'paid') {
+      status = 'PAID';
+    } else if (
+      event === 'payment_link.cancelled' ||
+      event === 'payment_link.expired' ||
+      linkStatus === 'cancelled' ||
+      linkStatus === 'expired'
+    ) {
+      status = 'FAILED';
+    }
+
+    const payment = await this.prisma.payment.findFirst({
+      where: { razorpayPaymentLinkId: linkId },
+    });
+    if (!payment) {
+      return { processed: false, reason: 'payment_not_found', linkId };
+    }
+
+    await this.prisma.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: status as any,
+        razorpayPaymentLinkStatus: linkStatus,
+        notes: {
+          ...(payment.notes as any || {}),
+          rp_payment_id: razorpayPaymentId,
+        } as any,
+      },
+    });
+
+    return { processed: true, linkId, status };
+  }
 }
 
 
