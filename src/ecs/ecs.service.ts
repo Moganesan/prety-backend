@@ -21,6 +21,7 @@ import axios from 'axios';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { TemplatesService } from '../templates/templates.service';
+import { PaymentsService } from '@/payments/payments.service';
 import {
   ECSContainerConfig,
   ECSContainerResult,
@@ -49,6 +50,7 @@ export class ECSService {
     private configService: ConfigService,
     private prisma: PrismaService,
     private templatesService: TemplatesService,
+    private paymentsService: PaymentsService,
     @Inject(forwardRef(() => 'ChatGateway')) private chatGateway?: any,
   ) {
     this.ecsClient = new ECSClient({
@@ -1115,6 +1117,12 @@ export class ECSService {
           responseType: llmResponseData.responseType,
         },
       });
+
+      // Deduct credits based on reported USD cost (fallback to token heuristic if missing)
+      const reportedUsdCost = Number(llmResponseData.cost || 0);
+      if (reportedUsdCost > 0) {
+        await this.paymentsService.deductCreditsForUsd(llmResponseData.userId, reportedUsdCost);
+      }
 
       console.log(`✅ Stored AI generation with ID: ${aiGeneration.id}`);
 

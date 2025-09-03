@@ -51,6 +51,18 @@ export class PaymentsService {
 
   toCredits(usd: number) { return usd * this.creditsPerUsd(); }
 
+  async deductCreditsForUsd(userId: string, usdCost: number) {
+    const usd = Math.max(0, Number(usdCost) || 0);
+    if (usd === 0) {
+      return this.prisma.user.findUnique({ where: { id: userId } });
+    }
+    const creditsToDeduct = this.toCredits(usd);
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { creditBalance: { decrement: creditsToDeduct } },
+    });
+  }
+
   async createPaymentLink(userId: string, email: string, input: CreatePaymentLinkInput) {
     const pricings = await this.prisma.pricing.findMany({
       where: { name: { equals: input.plan, mode: 'insensitive' }, period: input.period as any },

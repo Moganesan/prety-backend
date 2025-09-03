@@ -47,7 +47,7 @@ class CreatePaymentLinkDto {
 
 @Controller('payments')
 export class PaymentsController {
-  constructor(private readonly payments: PaymentsService) {}
+  constructor(private readonly payments: PaymentsService) { }
 
   @UseGuards(AuthGuard)
   @Post('create-link')
