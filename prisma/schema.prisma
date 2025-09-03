@@ -210,10 +210,6 @@ model Pricing {
   updatedAt   DateTime  @updatedAt
   notes       Json?
   Payment     Payment[]
-
-  @@unique([name, period], name: "pricing_name_period")
-  @@index([name])
-  @@index([period])
 }
 
 enum Period {
