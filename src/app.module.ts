@@ -125,8 +125,8 @@ import { PaymentsModule } from './payments/payments.module';
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: 'schema.gql',
-      playground: true,
-      introspection: true,
+      playground: process.env.NODE_ENV !== 'production',
+      introspection: process.env.NODE_ENV !== 'production',
       context: ({ req, res }) => ({ req, res }),
       formatError: (error) => {
         // Log GraphQL errors
