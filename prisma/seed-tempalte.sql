@@ -1,13 +1,17 @@
 INSERT INTO "Template" (
+    id,
     name,
-    displayName,
+    "displayName",
     description,
-    s3Bucket,
-    s3Key,
-    category,
+    "s3Bucket",
+    "s3Key",
+    "category",
     tags,   
-    isActive,
+    "isActive",
+    "createdAt",
+    "updatedAt"
 ) VALUES (
+    'tpl_vite_react_ts',
     'vite-react-ts',
     'Vite + React + TypeScript',
     'Starter template for Vite + React + TypeScript projects',
@@ -15,5 +19,7 @@ INSERT INTO "Template" (
     'vite-react-ts.zip',
     'React',
     ARRAY['react', 'typescript', 'vite'],
-    TRUE
-);
+    TRUE,
+    now(),
+    now()
+)
