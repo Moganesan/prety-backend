@@ -16,7 +16,7 @@ INSERT INTO "Template" (
     'Vite + React + TypeScript',
     'Starter template for Vite + React + TypeScript projects',
     'pretty-templates',
-    'vite-react-ts.zip',
+    'vite-react-ts-template.zip',
     'React',
     ARRAY['react', 'typescript', 'vite'],
     TRUE,
