@@ -1,20 +1,5 @@
-INSERT INTO "Pricing" (
-    id,
-    name,
-    amount,
-    period,
-    type,
-    description,
-    currency,
-    notes
-) VALUES
-('pricing_standard_monthly', 'Standard', 2000, 'MONTHLY', 'SUBSCRIPTION', 'Pretty AI Standard', 'USD', NULL),
-('pricing_standard_yearly',  'Standard', 1600, 'YEARLY',  'SUBSCRIPTION', 'Pretty AI Standard', 'USD', NULL),
-('pricing_pro_yearly',       'Pro',      16700, 'YEARLY',  'SUBSCRIPTION', 'Pretty AI Pro',      'USD', NULL),
-('pricing_pro_monthly',      'Pro',      20000, 'MONTHLY', 'SUBSCRIPTION', 'Pretty AI Standard', 'USD', NULL)
-ON CONFLICT ("name", "period") DO UPDATE SET
-  amount = EXCLUDED.amount,
-  type = EXCLUDED.type,
-  description = EXCLUDED.description,
-  currency = EXCLUDED.currency,
-  notes = EXCLUDED.notes;
+INSERT INTO "Pricing" (id, name, amount, period, description, currency, "createdAt", "updatedAt", notes) VALUES
+('cmf28cdcn0000ud74q911q9gg', 'Standard', 2000, 'MONTHLY', 'Pretty AI Standard', 'USD', '2025-09-02T07:31:31.665Z', '2025-09-02T07:43:04.091Z', NULL),
+('cmf28cdct0002ud74ks15kqy1', 'Standard', 1600, 'YEARLY', 'Pretty AI Standard', 'USD', '2025-09-02T07:31:31.665Z', '2025-09-02T07:43:14.297Z', NULL),
+('cmf28cdct0003ud742arm513p', 'Pro', 16700, 'YEARLY', 'Pretty AI Pro', 'USD', '2025-09-02T07:31:31.665Z', '2025-09-02T07:43:14.297Z', NULL),
+('cmf2814pf0004ud74p1zou5z4', 'Pro', 20000, 'MONTHLY', 'Pretty AI Standard', 'USD', '2025-09-02T07:38:20.307Z', '2025-09-02T07:43:16.789Z', NULL);
