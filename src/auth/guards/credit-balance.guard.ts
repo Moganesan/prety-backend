@@ -29,9 +29,12 @@ export class CreditBalanceGuard implements CanActivate {
         }
 
         // Check if user has sufficient credits (minimum 0.5 credits required)
-        if ((currentUser as any).creditBalance < 0.5) {
+        const credit = Number((currentUser as any).creditBalance);
+        console.log('💰 Credit balance:', credit);
+        const hasSufficient = Number.isFinite(credit) && (credit + 1e-9) >= 0.5;
+        if (!hasSufficient) {
             throw new ForbiddenException(
-                `Insufficient credits. You have ${(currentUser as any).creditBalance} credits remaining. ` +
+                `Insufficient credits. You have ${Number.isFinite(credit) ? credit : 0} credits remaining. ` +
                 'Please purchase more credits to create or modify projects. Minimum 0.5 credits required.'
             );
         }

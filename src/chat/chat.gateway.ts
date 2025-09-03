@@ -8,6 +8,8 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { UseGuards } from '@nestjs/common';
+import { PaymentsService } from '@/payments/payments.service';
+import { UsersService } from '@/users/users.service';
 import { Server, Socket } from 'socket.io';
 import { ChatService } from './chat.service';
 import { SendMessageDto } from './dto/send-message.dto';
@@ -22,7 +24,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 
-  constructor(private readonly chatService: ChatService) { }
+  constructor(
+    private readonly chatService: ChatService,
+    private readonly paymentsService: PaymentsService,
+    private readonly usersService: UsersService,
+  ) { }
 
   handleConnection(client: Socket) {
     console.log(`🔌 Client connected: ${client.id}`);
@@ -80,6 +86,17 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId;
 
     try {
+      // Check current credit balance before accepting message
+      const user = await this.usersService.getUserById(userId);
+      const credit = Number(user?.creditBalance || 0);
+      if (!Number.isFinite(credit) || (credit + 1e-9) < 0.5) {
+        client.emit('error', {
+          message: `Insufficient credits. You have ${Number.isFinite(credit) ? credit : 0} credits remaining. Minimum 0.5 required to chat.`,
+          code: 'INSUFFICIENT_CREDITS'
+        });
+        return;
+      }
+
       // Send user message
       const userMessage = await this.chatService.sendUserMessage(userId, data.message);
 

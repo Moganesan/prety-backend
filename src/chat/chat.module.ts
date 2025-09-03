@@ -5,16 +5,18 @@ import { WsAuthGuard } from './guards/ws-auth.guard';
 import { PrismaModule } from '../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
 import { UsersModule } from '../users/users.module';
+import { PaymentsModule } from '@/payments/payments.module';
 
 @Module({
   imports: [
-    PrismaModule, 
+    PrismaModule,
     forwardRef(() => import('../ecs/ecs.module').then(m => m.ECSModule)),
     AuthModule, // AuthModule already provides JwtModule globally
-    UsersModule
+    UsersModule,
+    PaymentsModule
   ],
   providers: [
-    ChatService, 
+    ChatService,
     ChatGateway,
     WsAuthGuard,
     {
@@ -25,4 +27,4 @@ import { UsersModule } from '../users/users.module';
   ],
   exports: [ChatService, ChatGateway, 'ChatGateway'],
 })
-export class ChatModule {}
+export class ChatModule { }
