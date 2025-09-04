@@ -98,6 +98,13 @@ echo "✅ Generated nginx configuration for existing project: $TEMPLATE_DIR"
 # Go to project directory
 cd $TEMPLATE_DIR
 
+# Ensure project has a .gitignore (copy container-level template if present)
+if [ -f /app/.gitignore ]; then
+    if [ ! -f .gitignore ]; then
+        cp /app/.gitignore .gitignore
+    fi
+fi
+
 # Check if node_modules exists, if not install dependencies
 if [ ! -d "node_modules" ]; then
     echo "📦 node_modules not found, installing dependencies..."

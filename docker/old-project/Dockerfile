@@ -42,6 +42,7 @@ COPY nginx-default.conf /etc/nginx/http.d/default.conf
 # Copy startup script for existing projects and API server
 COPY startup-existing.sh /app/
 COPY ide-api-server.js /app/
+COPY .gitignore /app/.gitignore
 
 # Install Express.js for the API server
 RUN npm install express

@@ -10,7 +10,7 @@ class IDEAPIServer {
   constructor(port = 8080) {
     this.app = express();
     this.port = port;
-    
+
     // Define files and folders to ignore
     this.ignoredPatterns = [
       // Dependencies and build artifacts
@@ -28,7 +28,7 @@ class IDEAPIServer {
       'coverage/',
       '.nyc_output',
       '.nyc_output/',
-      
+
       // Environment and config files
       '.env',
       '.env.local',
@@ -39,7 +39,9 @@ class IDEAPIServer {
       '.env.production',
       '.env.production.local',
       '.env.staging',
-      
+      '.pretty-cli',
+      '.pretty-cli/',
+
       // System files
       '.DS_Store',
       'Thumbs.db',
@@ -47,7 +49,7 @@ class IDEAPIServer {
       '.git/',
       '.gitignore',
       '.gitattributes',
-      
+
       // IDE and editor files
       '.vscode',
       '.vscode/',
@@ -56,7 +58,7 @@ class IDEAPIServer {
       '*.swp',
       '*.swo',
       '*~',
-      
+
       // Logs and temporary files
       '*.log',
       'npm-debug.log*',
@@ -67,43 +69,43 @@ class IDEAPIServer {
       '.temp/',
       '.tmp',
       '.tmp/',
-      
+
       // Package manager files
       'package-lock.json',
       'yarn.lock',
       'pnpm-lock.yaml',
-      
+
       // Runtime files
       '*.pid',
       '*.seed',
       '*.pid.lock',
-      
+
       // OS generated files
       '.Spotlight-V100',
       '.Trashes',
       'ehthumbs.db',
-      
+
       // Cache directories
       '.cache',
       '.cache/',
       '.parcel-cache',
       '.parcel-cache/',
       '.eslintcache',
-      
+
       // TypeScript
       '*.tsbuildinfo',
-      
+
       // Testing
       '.jest',
       '.jest/',
-      
+
       // Misc
       '.vercel',
       '.vercel/',
       '.netlify',
-      '.netlify/'
+      '.netlify/',
     ];
-    
+
     this.setupMiddleware();
     this.setupRoutes();
   }
@@ -152,7 +154,9 @@ class IDEAPIServer {
 
       // Get project ID from environment variable
       const projectId = process.env.PROJECT_ID;
-      console.log(`📁 listFiles called with directory: "${directory}", tree: ${tree}`);
+      console.log(
+        `📁 listFiles called with directory: "${directory}", tree: ${tree}`,
+      );
       console.log(`📁 Project ID: ${projectId}`);
 
       const basePath = path.join(
@@ -160,7 +164,7 @@ class IDEAPIServer {
         projectId,
         'template',
       );
-      
+
       const fullPath = path.join(basePath, directory);
       console.log(`📁 Full path: ${fullPath}`);
 
@@ -177,12 +181,12 @@ class IDEAPIServer {
       const files = await Promise.all(
         items.map(async (item) => {
           const itemPath = path.join(directory, item.name);
-          
+
           // Check if this item should be ignored
           if (this.shouldIgnore(itemPath)) {
             return null;
           }
-          
+
           const fullItemPath = path.join(fullPath, item.name);
           const stats = await fs.stat(fullItemPath);
           return {
@@ -196,7 +200,7 @@ class IDEAPIServer {
       );
 
       // Filter out null values (ignored files)
-      const filteredFiles = files.filter(file => file !== null);
+      const filteredFiles = files.filter((file) => file !== null);
 
       res.json({ success: true, files: filteredFiles });
     } catch (error) {
@@ -208,18 +212,18 @@ class IDEAPIServer {
     try {
       const fullPath = path.join(basePath, currentPath);
       const items = await fs.readdir(fullPath, { withFileTypes: true });
-      
+
       const fileNodes = [];
 
       for (const item of items) {
         const itemPath = path.join(currentPath, item.name);
         const fullItemPath = path.join(fullPath, item.name);
-        
+
         // Check if this item should be ignored
         if (this.shouldIgnore(itemPath)) {
           continue;
         }
-        
+
         const fileNode = {
           name: item.name,
           type: item.isDirectory() ? 'folder' : 'file',
@@ -242,7 +246,9 @@ class IDEAPIServer {
               fileNode.children = children;
             }
           } catch (error) {
-            console.log(`⚠️ Error reading directory ${itemPath}: ${error.message}`);
+            console.log(
+              `⚠️ Error reading directory ${itemPath}: ${error.message}`,
+            );
             // Continue with other items even if one directory fails
           }
         }
@@ -258,7 +264,9 @@ class IDEAPIServer {
         return a.name.localeCompare(b.name);
       });
     } catch (error) {
-      console.log(`⚠️ Error building file tree for ${currentPath}: ${error.message}`);
+      console.log(
+        `⚠️ Error building file tree for ${currentPath}: ${error.message}`,
+      );
       return [];
     }
   }
@@ -270,27 +278,27 @@ class IDEAPIServer {
       if (itemPath === pattern || itemPath.endsWith('/' + pattern)) {
         return true;
       }
-      
+
       // Handle wildcard patterns
       if (pattern.includes('*')) {
         const regexPattern = pattern
-          .replace(/\./g, '\\.')  // Escape dots
-          .replace(/\*/g, '.*')   // Convert * to .*
-          .replace(/\?/g, '.')    // Convert ? to .
+          .replace(/\./g, '\\.') // Escape dots
+          .replace(/\*/g, '.*') // Convert * to .*
+          .replace(/\?/g, '.') // Convert ? to .
           .replace(/\//g, '\\/'); // Escape slashes
-        
+
         const regex = new RegExp(regexPattern, 'i');
         if (regex.test(itemPath)) {
           return true;
         }
       }
-      
+
       // Handle directory patterns (ending with /)
       if (pattern.endsWith('/') && itemPath.startsWith(pattern)) {
         return true;
       }
     }
-    
+
     return false;
   }
 
@@ -343,7 +351,7 @@ class IDEAPIServer {
       '.lock': 'lock',
       '.log': 'log',
     };
-    
+
     return languageMap[ext] || null;
   }
 
@@ -372,10 +380,10 @@ class IDEAPIServer {
 
       // Check if the file should be ignored (protected from modification)
       if (this.shouldIgnore(filePath)) {
-        return res.status(403).json({ 
-          success: false, 
+        return res.status(403).json({
+          success: false,
           error: 'Cannot modify protected file or directory',
-          filePath 
+          filePath,
         });
       }
 
@@ -435,10 +443,10 @@ class IDEAPIServer {
 
       // Check if the file should be ignored (protected from deletion)
       if (this.shouldIgnore(filePath)) {
-        return res.status(403).json({ 
-          success: false, 
+        return res.status(403).json({
+          success: false,
           error: 'Cannot delete protected file or directory',
-          filePath 
+          filePath,
         });
       }
 
@@ -452,7 +460,7 @@ class IDEAPIServer {
 
       // Check if the path exists
       const stats = await fs.stat(fullPath);
-      
+
       if (stats.isDirectory()) {
         // Delete directory recursively
         await fs.rmdir(fullPath, { recursive: true });
@@ -473,27 +481,27 @@ class IDEAPIServer {
 
       // Validate input
       if (!oldPath || !newPath) {
-        return res.status(400).json({ 
-          success: false, 
-          error: 'Both oldPath and newPath are required' 
+        return res.status(400).json({
+          success: false,
+          error: 'Both oldPath and newPath are required',
         });
       }
 
       // Check if the old file should be ignored (protected from modification)
       if (this.shouldIgnore(oldPath)) {
-        return res.status(403).json({ 
-          success: false, 
+        return res.status(403).json({
+          success: false,
           error: 'Cannot rename protected file or directory',
-          oldPath 
+          oldPath,
         });
       }
 
       // Check if the new path should be ignored (protected from creation)
       if (this.shouldIgnore(newPath)) {
-        return res.status(403).json({ 
-          success: false, 
+        return res.status(403).json({
+          success: false,
           error: 'Cannot rename to protected file or directory',
-          newPath 
+          newPath,
         });
       }
 
@@ -516,20 +524,20 @@ class IDEAPIServer {
       try {
         oldStats = await fs.stat(oldFullPath);
       } catch (error) {
-        return res.status(404).json({ 
-          success: false, 
+        return res.status(404).json({
+          success: false,
           error: 'Source file or directory does not exist',
-          oldPath 
+          oldPath,
         });
       }
 
       // Check if new path already exists
       try {
         await fs.access(newFullPath);
-        return res.status(409).json({ 
-          success: false, 
+        return res.status(409).json({
+          success: false,
           error: 'Destination file or directory already exists',
-          newPath 
+          newPath,
         });
       } catch (error) {
         // File doesn't exist, which is what we want
@@ -545,15 +553,15 @@ class IDEAPIServer {
       // Determine if it was a file or directory and log accordingly
       const isDirectory = oldStats.isDirectory();
       const itemType = isDirectory ? 'Directory' : 'File';
-      
+
       console.log(`📝 ${itemType} renamed: ${oldPath} -> ${newPath}`);
 
-      res.json({ 
-        success: true, 
-        oldPath, 
+      res.json({
+        success: true,
+        oldPath,
         newPath,
         itemType: isDirectory ? 'directory' : 'file',
-        message: `${itemType} renamed successfully`
+        message: `${itemType} renamed successfully`,
       });
     } catch (error) {
       res.status(500).json({ success: false, error: error.message });

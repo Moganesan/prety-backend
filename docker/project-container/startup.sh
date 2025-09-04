@@ -123,9 +123,16 @@ rm -f $PROJECT_DIR/template.zip
 cd $PROJECT_DIR/template
 
 # Run the CLI tool with the prompt using npx
-# echo "🤖 Running CLI tool with prompt..."
-# echo "Creating new project with: $PROMPT"
-# npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
+echo "🤖 Running CLI tool with prompt..."
+echo "Creating new project with: $PROMPT"
+npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
+
+# Ensure project has a .gitignore (copy container-level template if present)
+if [ -f /app/.gitignore ]; then
+    if [ ! -f .gitignore ]; then
+        cp /app/.gitignore .gitignore
+    fi
+fi
 
 # Create repo
 echo "🌐 Creating GitHub repository..."
