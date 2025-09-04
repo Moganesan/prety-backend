@@ -18,6 +18,9 @@ PROMPT=${PROMPT}
 BACKEND_URL=${BACKEND_URL}
 AWS_REGION=${AWS_REGION}
 DEMO_AI=${DEMO_AI}
+DOMAIN_NAME=${DOMAIN_NAME}
+HOSTED_ZONE_ID=${HOSTED_ZONE_ID}
+LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL:-admin@prettyai.dev}
 
 # Fixed ports configuration
 DEV_PORT=3000
@@ -48,11 +51,13 @@ chown -R prettyai:prettyai $PROJECT_DIR
 chmod -R 755 $PROJECT_DIR
 
 # Generate dynamic nginx configuration
+SUBDOMAIN=${DOMAIN_NAME:-project-$PROJECT_ID.prettyai.dev}
+
 cat > /etc/nginx/http.d/default.conf << EOF
 # Production server - serve static files from build
 server {
     listen 80;
-    server_name _;
+    server_name $SUBDOMAIN;
     
     # Serve static files from production build
     location / {
@@ -272,137 +277,78 @@ fi
         curl -v "http://localhost:$API_PORT/api/ide/files?directory=" || echo "Direct access failed"
     fi
     
-    # Call webhook to notify backend that container is ready
-    echo "📡 Attempting to notify backend via webhook..."
-    
+    # Public endpoint setup (DNS + SSL) and webhook
+    echo "📡 Setting up public endpoint (DNS + SSL) and notifying backend..."
     if [ -n "$BACKEND_URL" ]; then
-        echo "📡 Calling webhook to notify backend..."
-        
-        # Get the public IP address
-        echo "🌐 Getting public IP address..."
-        PUBLIC_IP=""
-        
-        # Try external services to get public IP
+        echo "🌐 Determining public IP address..."
+        PUBLIC_IP=$(curl -s --connect-timeout 5 https://ipinfo.io/ip 2>/dev/null || echo "")
         if [ -z "$PUBLIC_IP" ]; then
-            echo "🔍 Trying external IP services..."
-            PUBLIC_IP=$(curl -s --connect-timeout 5 https://ipinfo.io/ip 2>/dev/null || echo "")
-            if [ -n "$PUBLIC_IP" ]; then
-                echo "✅ Got public IP from ipinfo.io: $PUBLIC_IP"
+            echo "⚠️ Could not determine public IP address; DNS/SSL setup will be skipped"
+        else
+            echo "✅ Public IP: $PUBLIC_IP"
+            if [ -n "$HOSTED_ZONE_ID" ]; then
+                echo "📝 Creating/Updating Route53 record: $SUBDOMAIN -> $PUBLIC_IP"
+                aws route53 change-resource-record-sets --hosted-zone-id "$HOSTED_ZONE_ID" --change-batch "{\"Changes\":[{\"Action\":\"UPSERT\",\"ResourceRecordSet\":{\"Name\":\"$SUBDOMAIN\",\"Type\":\"A\",\"TTL\":60,\"ResourceRecords\":[{\"Value\":\"$PUBLIC_IP\"}]}}]}" || echo "⚠️ Route53 change failed"
+                echo "⏳ Waiting for DNS to propagate..."
+                for i in {1..30}; do
+                    RESOLVED_IP=$(nslookup $SUBDOMAIN 2>/dev/null | awk '/^Address: /{print $2; exit}')
+                    if [ "$RESOLVED_IP" = "$PUBLIC_IP" ]; then
+                        echo "✅ DNS propagated: $SUBDOMAIN -> $RESOLVED_IP"
+                        break
+                    fi
+                    echo "⏳ DNS not ready yet (attempt $i/30)..."
+                    sleep 5
+                done
+                echo "🔐 Requesting SSL certificate via Let's Encrypt..."
+                certbot --nginx -d "$SUBDOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect || echo "⚠️ Certbot failed"
+                nginx -s reload || true
+            else
+                echo "⚠️ HOSTED_ZONE_ID not set; skipping Route53 and SSL setup"
             fi
         fi
-        
-        if [ -z "$PUBLIC_IP" ]; then
-            echo "⚠️ Could not determine public IP address"
-        else
-            echo "🌐 Public IP address: $PUBLIC_IP"
-        fi
-        
-        # Prepare webhook data
+
+        PUBLIC_URL="https://$SUBDOMAIN"
+        echo "📬 Notifying backend with domain: $PUBLIC_URL"
         WEBHOOK_DATA=$(jq -n \
             --arg projectId "$PROJECT_ID" \
             --arg userId "$USER_ID" \
-            --arg publicIp "$PUBLIC_IP" \
-            --arg publicUrl "http://$PUBLIC_IP:80" \
+            --arg publicUrl "$PUBLIC_URL" \
             --arg status "RUNNING" \
             --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{
-                projectId: $projectId,
-                userId: $userId,
-                publicIp: (if $publicIp != "" then $publicIp else null end),
-                publicUrl: (if $publicIp != "" then $publicUrl else null end),
-                status: $status,
-                timestamp: $timestamp
-            }')
-        
-        # Call webhook with retry logic
+            '{projectId: $projectId, userId: $userId, publicUrl: $publicUrl, status: $status, timestamp: $timestamp}')
+
         WEBHOOK_SUCCESS=false
         set +e
         for attempt in 1 2 3; do
             echo "📡 Webhook attempt $attempt/3..."
-            
-            # Use timeout to prevent hanging
-            WEBHOOK_RESPONSE=$(timeout 30 curl -s -w "\n%{http_code}" \
-                -X POST \
-                -H "Content-Type: application/json" \
-                -d "$WEBHOOK_DATA" \
-                "$BACKEND_URL/api/ecs/container-ready" 2>/dev/null)
-            
-            CURL_EXIT_CODE=$?
-            
-            if [ $CURL_EXIT_CODE -eq 124 ]; then
-                echo "❌ Webhook call timed out after 30 seconds"
-                if [ $attempt -lt 3 ]; then
-                    echo "⏳ Retrying in 10 seconds..."
-                    sleep 10
-                fi
-                continue
-            fi
-            
+            WEBHOOK_RESPONSE=$(timeout 30 curl -s -w "\n%{http_code}" -X POST -H "Content-Type: application/json" -d "$WEBHOOK_DATA" "$BACKEND_URL/api/ecs/container-ready" 2>/dev/null)
             HTTP_CODE=$(echo "$WEBHOOK_RESPONSE" | tail -n1)
             RESPONSE_BODY=$(echo "$WEBHOOK_RESPONSE" | head -n -1)
-            
             if [ "$HTTP_CODE" = "200" ]; then
                 echo "✅ Webhook call successful!"
-                echo "📊 Response: $RESPONSE_BODY"
-                
-                # Check if webhook was successful
-                if echo "$RESPONSE_BODY" | jq -e '.success == true' >/dev/null 2>&1; then
-                    echo "✅ Webhook processed successfully!"
-                    WEBHOOK_SUCCESS=true
-                    break
-                else
-                    echo "⚠️ Webhook succeeded but processing failed"
-                    if [ $attempt -lt 3 ]; then
-                        echo "⏳ Retrying in 10 seconds..."
-                        sleep 10
-                    else
-                        echo "❌ Webhook processing failed after 3 attempts"
-                        WEBHOOK_SUCCESS=true  # Webhook succeeded, but processing failed
-                    fi
-                fi
+                WEBHOOK_SUCCESS=true
+                break
             else
                 echo "❌ Webhook call failed (HTTP $HTTP_CODE): $RESPONSE_BODY"
-                if [ $attempt -lt 3 ]; then
-                    echo "⏳ Retrying in 5 seconds..."
-                    sleep 5
-                fi
+                [ $attempt -lt 3 ] && echo "⏳ Retrying in 5 seconds..." && sleep 5
             fi
         done
-        
-        if [ "$WEBHOOK_SUCCESS" = false ]; then
-            echo "⚠️ Webhook call failed after 3 attempts, but continuing..."
-        else
-            echo "✅ Webhook processed successfully - project is ready!"
-        fi
+        set -e
+        echo "🔒 Webhook notification completed"
     else
         echo "⚠️ BACKEND_URL not set, skipping webhook call"
     fi
-    set -e
-    echo "🔒 Webhook notification completed"
-    
+
     echo "🌍 Project URLs:"
-    echo "   Production: project-$PROJECT_ID.prettyai.dev"
-    echo "   Development: project-$PROJECT_ID.prettyai.dev:$DEV_PORT"
-    echo "   IDE API: project-$PROJECT_ID.prettyai.dev/api"
+    echo "   Production: $SUBDOMAIN"
+    echo "   Development: $SUBDOMAIN:$DEV_PORT"
+    echo "   IDE API: $SUBDOMAIN/api"
     echo "✅ Container is ready and healthy"
     
-    # Take initial screenshot after container is ready
     echo "📸 Taking initial screenshot..."
-    if [ -n "$PUBLIC_IP" ]; then
-        SCREENSHOT_DATA=$(jq -n \
-            --arg projectId "$PROJECT_ID" \
-            --arg userId "$USER_ID" \
-            --arg url "http://$PUBLIC_IP:80" \
-            '{
-                projectId: $projectId,
-                userId: $userId,
-                url: $url
-            }')
-        
-        curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -d "$SCREENSHOT_DATA" \
-            "$BACKEND_URL/api/ecs/take-screenshot" > /dev/null 2>&1 || echo "⚠️ Failed to take screenshot"
+    if [ -n "$BACKEND_URL" ]; then
+        SCREENSHOT_DATA=$(jq -n --arg projectId "$PROJECT_ID" --arg userId "$USER_ID" --arg url "https://$SUBDOMAIN" '{projectId:$projectId,userId:$userId,url:$url}')
+        curl -s -X POST -H "Content-Type: application/json" -d "$SCREENSHOT_DATA" "$BACKEND_URL/api/ecs/take-screenshot" > /dev/null 2>&1 || echo "⚠️ Failed to take screenshot"
     fi
     
     # Keep container running

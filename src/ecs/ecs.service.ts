@@ -355,6 +355,16 @@ export class ECSService {
             name: 'vite-react-ts',
             environment: [
               {
+                name: 'HOSTED_ZONE_ID',
+                value: this.hostedZoneId,
+              },
+              {
+                name: 'LETSENCRYPT_EMAIL',
+                value:
+                  this.configService.get('letsencrypt.email') ||
+                  'admin@prettyai.dev',
+              },
+              {
                 name: 'CLI_TOOL_S3_BUCKET',
                 value: this.configService.get('cliTool.s3Bucket'),
               },
@@ -467,6 +477,16 @@ export class ECSService {
           {
             name: 'vite-react-ts',
             environment: [
+              {
+                name: 'HOSTED_ZONE_ID',
+                value: this.hostedZoneId,
+              },
+              {
+                name: 'LETSENCRYPT_EMAIL',
+                value:
+                  this.configService.get('letsencrypt.email') ||
+                  'admin@prettyai.dev',
+              },
               {
                 name: 'GITHUB_TOKEN',
                 value: this.configService.get('github.token'),
@@ -1065,12 +1085,7 @@ export class ECSService {
       // Add public URL if available
       if (webhookData.publicUrl) {
         updateData.publicUrl = webhookData.publicUrl;
-      }
-
-      // Add public IP if available
-      if (webhookData.publicIp) {
-        updateData.publicUrl = `http://${webhookData.publicIp}:80`; // Use nginx reverse proxy port
-        updateData.previewUrl = `http://${webhookData.publicIp}:3000`;
+        updateData.previewUrl = webhookData.publicUrl + ":3000";
       }
 
 

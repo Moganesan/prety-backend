@@ -15,7 +15,10 @@ RUN apk add --no-cache \
     nginx \
     net-tools \
     iproute2 \
-    nfs-utils
+    nfs-utils \
+    bind-tools \
+    certbot \
+    certbot-nginx
 
 # Set working directory
 WORKDIR /app
