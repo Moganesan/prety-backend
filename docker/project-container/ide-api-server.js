@@ -286,31 +286,57 @@ class IDEAPIServer {
     }
   }
 
+  normalizePathForIgnore(inputPath) {
+    try {
+      const raw = String(inputPath || '');
+      // Normalize to POSIX-style relative paths without leading './' or '/'
+      return raw
+        .replace(/\\/g, '/')
+        .replace(/^\.+\/+/, '')
+        .replace(/^\/+/, '');
+    } catch (e) {
+      return '';
+    }
+  }
+
   shouldIgnore(itemPath) {
+    const normalized = this.normalizePathForIgnore(itemPath);
+    const posixPath = normalized;
+    const baseName = path.posix.basename(posixPath);
+
     // Check against our predefined ignore patterns
-    for (const pattern of this.ignoredPatterns) {
-      // Handle exact matches
-      if (itemPath === pattern || itemPath.endsWith('/' + pattern)) {
+    for (const patternRaw of this.ignoredPatterns) {
+      const pattern = this.normalizePathForIgnore(patternRaw);
+
+      // Exact name or path match
+      if (posixPath === pattern || baseName === pattern) {
         return true;
       }
 
-      // Handle wildcard patterns
-      if (pattern.includes('*')) {
-        const regexPattern = pattern
-          .replace(/\./g, '\\.') // Escape dots
-          .replace(/\*/g, '.*') // Convert * to .*
-          .replace(/\?/g, '.') // Convert ? to .
-          .replace(/\//g, '\\/'); // Escape slashes
-
-        const regex = new RegExp(regexPattern, 'i');
-        if (regex.test(itemPath)) {
+      // Directory pattern: treat trailing slash as folder indicator
+      const isDirPattern = /\/$/.test(patternRaw);
+      if (isDirPattern) {
+        const dirPattern = pattern.replace(/\/$/, '');
+        if (
+          posixPath === dirPattern ||
+          baseName === dirPattern ||
+          posixPath.startsWith(dirPattern + '/')
+        ) {
           return true;
         }
       }
 
-      // Handle directory patterns (ending with /)
-      if (pattern.endsWith('/') && itemPath.startsWith(pattern)) {
-        return true;
+      // Wildcard patterns
+      if (patternRaw.includes('*') || patternRaw.includes('?')) {
+        const regexPattern = pattern
+          .replace(/\./g, '\\.')
+          .replace(/\*/g, '.*')
+          .replace(/\?/g, '.')
+          .replace(/\//g, '\\/');
+        const regex = new RegExp('^' + regexPattern + '$', 'i');
+        if (regex.test(posixPath) || regex.test(baseName)) {
+          return true;
+        }
       }
     }
 
@@ -373,6 +399,15 @@ class IDEAPIServer {
   async readFile(req, res) {
     try {
       const { filePath } = req.query;
+
+      // Block read access to protected files/directories
+      if (this.shouldIgnore(filePath)) {
+        return res.status(403).json({
+          success: false,
+          error: 'Cannot read protected file or directory',
+          filePath,
+        });
+      }
 
       const projectId = process.env.PROJECT_ID;
       const fullPath = path.join(
