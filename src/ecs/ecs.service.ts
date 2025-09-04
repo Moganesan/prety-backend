@@ -1084,8 +1084,10 @@ export class ECSService {
 
       // Add public URL if available
       if (webhookData.publicUrl) {
-        updateData.publicUrl = webhookData.publicUrl;
-        updateData.previewUrl = webhookData.publicUrl + ":3000";
+        const normalizedPublicUrl = webhookData.publicUrl.replace(/\/$/, '');
+        updateData.publicUrl = normalizedPublicUrl;
+        // Preview over HTTPS via nginx proxy to Vite dev server
+        updateData.previewUrl = `${normalizedPublicUrl}/preview/`;
       }
 
 
