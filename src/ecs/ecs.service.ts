@@ -355,6 +355,14 @@ export class ECSService {
             name: 'vite-react-ts',
             environment: [
               {
+                name: 'CLI_TOOL_S3_BUCKET',
+                value: this.configService.get('cliTool.s3Bucket'),
+              },
+              {
+                name: 'CLI_TOOL_S3_KEY',
+                value: this.configService.get('cliTool.s3Key'),
+              },
+              {
                 name: 'PROJECT_ID',
                 value: config.projectId,
               },
