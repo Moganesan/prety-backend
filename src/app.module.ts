@@ -21,6 +21,7 @@ import { PaymentsModule } from './payments/payments.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      ignoreEnvFile: ((process.env.NODE_ENV || '').trim().toLowerCase() === 'production'),
       load: [configuration],
       envFilePath: ['.env.local', '.env'],
       validationSchema: Joi.object({
@@ -125,8 +126,8 @@ import { PaymentsModule } from './payments/payments.module';
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
       autoSchemaFile: 'schema.gql',
-      playground: process.env.NODE_ENV !== 'production',
-      introspection: process.env.NODE_ENV !== 'production',
+      playground: (process.env.NODE_ENV || '').trim().toLowerCase() !== 'production',
+      introspection: (process.env.NODE_ENV || '').trim().toLowerCase() !== 'production',
       context: ({ req, res }) => ({ req, res }),
       formatError: (error) => {
         // Log GraphQL errors
