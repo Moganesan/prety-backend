@@ -152,6 +152,21 @@ class IDEAPIServer {
     try {
       const { directory = '', tree = false } = req.query;
 
+      // Normalize and validate requested directory to prevent traversal and restricted access
+      const rawDir = String(directory || '');
+      const normalizedDir = path.posix
+        .normalize(rawDir.replace(/\\/g, '/'))
+        .replace(/^\/+/, '')
+        .replace(/^(\.\.(\/|$))+/, '');
+
+      if (this.shouldIgnore(normalizedDir)) {
+        return res.status(403).json({
+          success: false,
+          error: 'Restricted directory',
+          directory: normalizedDir,
+        });
+      }
+
       // Get project ID from environment variable
       const projectId = process.env.PROJECT_ID;
       console.log(
@@ -165,7 +180,7 @@ class IDEAPIServer {
         'template',
       );
 
-      const fullPath = path.join(basePath, directory);
+      const fullPath = path.join(basePath, normalizedDir);
       console.log(`📁 Full path: ${fullPath}`);
 
       // If tree is requested, build complete file tree
@@ -180,7 +195,7 @@ class IDEAPIServer {
 
       const files = await Promise.all(
         items.map(async (item) => {
-          const itemPath = path.join(directory, item.name);
+          const itemPath = path.join(normalizedDir, item.name);
 
           // Check if this item should be ignored
           if (this.shouldIgnore(itemPath)) {
