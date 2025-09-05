@@ -52,6 +52,7 @@ chmod -R 755 $PROJECT_DIR
 
 # Generate dynamic nginx configuration
 SUBDOMAIN=${DOMAIN_NAME:-project-$PROJECT_ID.prettyai.dev}
+PREVIEW_SUBDOMAIN=preview-$SUBDOMAIN
 
 cat > /etc/nginx/http.d/default.conf << EOF
 # Production server - serve static files from build
@@ -70,22 +71,26 @@ server {
             add_header Cache-Control "public, immutable";
         }
     }
-    
-    # HTTPS proxy to Vite dev server
-    location /preview/ {
-        proxy_pass http://localhost:3000/;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
+    # Proxy API requests to the IDE API server
+    location /api/ {
+        proxy_pass http://localhost:8080;
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
     }
-    
-    # Proxy API requests to the IDE API server
-    location /api/ {
-        proxy_pass http://localhost:8080;
+}
+
+# Preview subdomain - proxy everything to Vite dev server
+server {
+    listen 80;
+    server_name $PREVIEW_SUBDOMAIN;
+
+    location / {
+        proxy_pass http://localhost:3000/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
         proxy_set_header Host \$host;
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
@@ -299,8 +304,8 @@ fi
         else
             echo "✅ Public IP: $PUBLIC_IP"
             if [ -n "$HOSTED_ZONE_ID" ]; then
-                echo "📝 Creating/Updating Route53 record: $SUBDOMAIN -> $PUBLIC_IP"
-                aws route53 change-resource-record-sets --hosted-zone-id "$HOSTED_ZONE_ID" --change-batch "{\"Changes\":[{\"Action\":\"UPSERT\",\"ResourceRecordSet\":{\"Name\":\"$SUBDOMAIN\",\"Type\":\"A\",\"TTL\":60,\"ResourceRecords\":[{\"Value\":\"$PUBLIC_IP\"}]}}]}" || echo "⚠️ Route53 change failed"
+                echo "📝 Creating/Updating Route53 records: $SUBDOMAIN and $PREVIEW_SUBDOMAIN -> $PUBLIC_IP"
+                aws route53 change-resource-record-sets --hosted-zone-id "$HOSTED_ZONE_ID" --change-batch "{\"Changes\":[{\"Action\":\"UPSERT\",\"ResourceRecordSet\":{\"Name\":\"$SUBDOMAIN\",\"Type\":\"A\",\"TTL\":60,\"ResourceRecords\":[{\"Value\":\"$PUBLIC_IP\"}]}},{\"Action\":\"UPSERT\",\"ResourceRecordSet\":{\"Name\":\"$PREVIEW_SUBDOMAIN\",\"Type\":\"A\",\"TTL\":60,\"ResourceRecords\":[{\"Value\":\"$PUBLIC_IP\"}]}}]}" || echo "⚠️ Route53 change failed"
                 echo "⏳ Waiting for DNS to propagate..."
                 for i in {1..30}; do
                     RESOLVED_IP=$(nslookup $SUBDOMAIN 2>/dev/null | awk '/^Address: /{print $2; exit}')
@@ -311,8 +316,8 @@ fi
                     echo "⏳ DNS not ready yet (attempt $i/30)..."
                     sleep 5
                 done
-                echo "🔐 Requesting SSL certificate via Let's Encrypt..."
-                certbot --nginx -d "$SUBDOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect || echo "⚠️ Certbot failed"
+                echo "🔐 Requesting SSL certificates via Let's Encrypt..."
+                certbot --nginx -d "$SUBDOMAIN" -d "$PREVIEW_SUBDOMAIN" --non-interactive --agree-tos -m "$LETSENCRYPT_EMAIL" --redirect || echo "⚠️ Certbot failed"
                 nginx -s reload || true
             else
                 echo "⚠️ HOSTED_ZONE_ID not set; skipping Route53 and SSL setup"
