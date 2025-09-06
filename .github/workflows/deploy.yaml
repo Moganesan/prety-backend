@@ -28,6 +28,8 @@ jobs:
             cd "$EC2_APP_DIR"
             git pull origin master
             sudo pnpm install --force
+            sudo pnpm prisma migrate deploy
+            sudo pnpm prisma generate
             sudo pnpm run build
             pm2 restart pretty-backend || pm2 start npm --name "pretty-backend" -- start
           EOF
