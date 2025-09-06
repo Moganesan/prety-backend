@@ -39,7 +39,9 @@ export class AuthResolver {
     ctx.res.cookie('auth', refresh_token, {
       httpOnly: false,
       secure: false,
+      path: '/',
       expires: new Date(Date.now() + 31 * 24 * 3600 * 1000),
+      domain: this.configService.get('domain'),
     });
 
     return refresh_token;
@@ -64,7 +66,9 @@ export class AuthResolver {
       ctx.res.cookie('auth', refresh_token, {
         httpOnly: false,
         secure: false,
+        path: '/',
         expires: new Date(Date.now() + 31 * 24 * 3600 * 1000),
+        domain: this.configService.get('domain'),
       });
 
       return { refresh_token };
