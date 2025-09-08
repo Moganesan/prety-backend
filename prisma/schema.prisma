@@ -30,6 +30,7 @@ model User {
   aiGenerations AIGeneration[]
   userChats     UserChat[]
   payments      Payment[]
+  subscriptions Subscription[]
 
   @@map("users")
 }
@@ -207,6 +208,7 @@ model Pricing {
   updatedAt   DateTime  @updatedAt
   notes       Json?
   Payment     Payment[]
+  subscriptions Subscription[]
 }
 
 enum Period {
@@ -238,6 +240,32 @@ model Payment {
   errorMessage                String?
   createdAt                   DateTime      @default(now())
   updatedAt                   DateTime      @updatedAt
+  subscription                Subscription?
 
   @@index([userId])
+}
+
+// Subscription management models
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+}
+
+model Subscription {
+  id            String              @id @default(cuid())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id])
+  pricingId     String
+  pricing       Pricing             @relation(fields: [pricingId], references: [id])
+  status        SubscriptionStatus  @default(ACTIVE)
+  startAt       DateTime
+  endAt         DateTime
+  sourcePaymentId String?           @unique
+  payment       Payment?            @relation(fields: [sourcePaymentId], references: [id])
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([userId])
+  @@index([endAt])
 }

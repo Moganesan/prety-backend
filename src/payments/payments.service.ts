@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '@/prisma/prisma.service';
 import axios from 'axios';
 import * as crypto from 'crypto';
+import { SubscriptionsService } from '@/subscriptions/subscriptions.service';
 
 interface CreateOrderInput {
   amount: number; // in smallest unit
@@ -25,6 +26,7 @@ export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly subscriptions: SubscriptionsService,
   ) {
     this.keyId = this.config.get<string>('payments.razorpay.keyId');
     this.keySecret = this.config.get<string>('payments.razorpay.keySecret');
@@ -174,7 +176,7 @@ export class PaymentsService {
       return { processed: false, reason: 'payment_not_found', linkId };
     }
 
-    await this.prisma.payment.update({
+    const updatedPayment = await this.prisma.payment.update({
       where: { id: payment.id },
       data: {
         status: status as any,
@@ -186,7 +188,28 @@ export class PaymentsService {
       },
     });
 
-    await this.creditUserForPayment(payment.userId, payment.amount, payment.currency);
+    // On paid: if it's a subscription plan, follow policy
+    // - Same active plan: do not add/extend subscription, credit instead
+    // - Different plan: cancel old and create new subscription, no credit
+    // - Non-subscription pricing: credit
+    if (status === 'PAID') {
+      try {
+        const pricing = await this.prisma.pricing.findUnique({ where: { id: payment.pricingId } });
+        if (pricing?.type === 'SUBSCRIPTION') {
+          await this.subscriptions.createOrSwitchOnPurchase({
+            userId: payment.userId,
+            pricingId: payment.pricingId,
+            period: pricing.period as any,
+            sourcePaymentId: payment.id,
+          });
+            await this.creditUserForPayment(payment.userId, payment.amount, payment.currency);
+        } else {
+          await this.creditUserForPayment(payment.userId, payment.amount, payment.currency);
+        }
+      } catch (err) {
+        console.error('Subscription/credit post-payment processing error:', err);
+      }
+    }
 
     return { processed: true, linkId, status };
   }

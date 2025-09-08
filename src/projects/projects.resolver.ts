@@ -16,13 +16,14 @@ import { ProjectModification } from '../ecs/entities/project-modification.entity
 import { AIGeneration } from '../ecs/entities/ai-generation.entity';
 import { ECSService } from '../ecs/ecs.service';
 import { ForbiddenException } from '@nestjs/common';
+import { SubscriptionGuard } from '@/auth/guards/subscription.guard';
 
 @Resolver(() => Project)
 export class ProjectsResolver {
   constructor(private readonly projectsService: ProjectsService, private readonly ecsService: ECSService) { }
 
   @Mutation(() => CreateProjectResult)
-  @UseGuards(AuthGuard, CreditBalanceGuard)
+  @UseGuards(AuthGuard, CreditBalanceGuard, SubscriptionGuard)
   async createProject(
     @Args('data') data: CreateProjectInput,
     @CurrentUser() user: UserContext,
@@ -31,7 +32,7 @@ export class ProjectsResolver {
   }
 
   @Mutation(() => ModifyProjectResult)
-  @UseGuards(AuthGuard, CreditBalanceGuard)
+  @UseGuards(AuthGuard, CreditBalanceGuard, SubscriptionGuard)
   async modifyProject(
     @Args('projectId') projectId: string,
     @Args('data') data: ModifyProjectInput,
