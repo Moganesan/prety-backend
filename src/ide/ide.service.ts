@@ -203,7 +203,71 @@ export class IDEService {
   }
 
   async getDevServerStatus(projectId: string) {
-    const endpoint = `/dev-server/status`;
-    return this.makeContainerRequest(projectId, endpoint);
+    // First, ensure the ECS task is actually RUNNING before probing inside the container
+    try {
+      const ecsStatus = await this.ecsService.getContainerStatus(projectId);
+      if (!ecsStatus || ecsStatus.status !== 'RUNNING') {
+        // Return a safe default when the task isn't up yet
+        const fallbackUrl = ecsStatus?.publicUrl ? `${ecsStatus.publicUrl}:3000` : undefined;
+        return {
+          isRunning: false,
+          port: 3000,
+          url: fallbackUrl,
+          pid: undefined,
+        };
+      }
+    } catch (e) {
+      // If AWS status check fails, continue to attempt the in-container probe
+      this.logger?.warn?.(`ECS status check failed for ${projectId}, attempting container probe`);
+    }
+
+    // Execute a direct check inside the container via AWS ECS Exec
+    // - Use ss (iproute2) to check if something is listening on :3000
+    // - Use curl to verify HTTP responsiveness
+    const checkCommand = `SS_LINE=$(ss -ltnp 2>/dev/null | grep :3000 || true);
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000 || echo 000);
+echo "SS:$SS_LINE";
+echo "HTTP:$HTTP_CODE";`;
+
+    try {
+      const result = await this.ecsService.executeCommandInContainer(projectId, checkCommand);
+      const stdout: string = result.stdout || '';
+
+      console.log('stdout', stdout);
+
+      const ssMatch = stdout.match(/^SS:(.*)$/m);
+      const httpMatch = stdout.match(/HTTP:(\d{3})/);
+
+      const ssLine = ssMatch ? ssMatch[1] : '';
+      const httpCode = httpMatch ? parseInt(httpMatch[1], 10) : 0;
+
+      const isListening = !!ssLine && ssLine.includes(':3000');
+      const isHttpOk = httpCode >= 200 && httpCode < 400;
+
+      const pidMatch = ssLine.match(/pid=(\d+)/);
+      const pid = pidMatch ? Number(pidMatch[1]) : undefined;
+
+      const container = await this.getContainerStatus(projectId);
+      const url = container?.publicUrl ? `${container.publicUrl}:3000` : undefined;
+
+      console.log('isListening', isListening);
+      console.log('isHttpOk', isHttpOk);
+      console.log('url', url);
+      console.log('pid', pid);
+      return {
+        isRunning: isListening || isHttpOk,
+        port: 3000,
+        url,
+        pid,
+      };
+    } catch (error) {
+      this.logger.error(`Failed to check dev server inside container for ${projectId}:`, error);
+      return {
+        isRunning: false,
+        port: 3000,
+        url: undefined,
+        pid: undefined,
+      };
+    }
   }
 }

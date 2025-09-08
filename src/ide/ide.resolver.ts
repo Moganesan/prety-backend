@@ -14,7 +14,6 @@ import { RunCommandInput } from './dto/run-command.input';
 import { DeleteFileInput } from './dto/delete-file.input';
 import { RenameFileInput } from './dto/rename-file.input';
 import { AuthGuard } from '@/auth/guards/auth.guard';
-import { CurrentUser } from '@/auth/decorators/current-user.decorator';
 
 @Resolver()
 export class IDEResolver {
