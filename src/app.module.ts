@@ -17,6 +17,7 @@ import { ProjectsModule } from './projects/projects.module';
 import { IDEModule } from './ide/ide.module';
 import { ChatModule } from './chat/chat.module';
 import { PaymentsModule } from './payments/payments.module';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -169,6 +170,7 @@ import { PaymentsModule } from './payments/payments.module';
     IDEModule,
     ChatModule,
     PaymentsModule,
+    SubscriptionsModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],
