@@ -10,6 +10,7 @@ import {
 import { UseGuards } from '@nestjs/common';
 import { PaymentsService } from '@/payments/payments.service';
 import { UsersService } from '@/users/users.service';
+import { SubscriptionsService } from '@/subscriptions/subscriptions.service';
 import { Server, Socket } from 'socket.io';
 import { ChatService } from './chat.service';
 import { SendMessageDto } from './dto/send-message.dto';
@@ -28,6 +29,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly chatService: ChatService,
     private readonly paymentsService: PaymentsService,
     private readonly usersService: UsersService,
+    private readonly subscriptionsService: SubscriptionsService,
   ) { }
 
   handleConnection(client: Socket) {
@@ -51,6 +53,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     // User is guaranteed to be authenticated by WsAuthGuard
     const userId = client.data.userId;
     const user = client.data.user;
+
+    // Require active subscription
+    const isActive = await this.subscriptionsService.isActive(userId);
+    if (!isActive) {
+      client.emit('error', { message: 'No active subscription', code: 'NO_SUBSCRIPTION' });
+      return;
+    }
 
     console.log(`👤 User ${user.email} (${userId}) accessing project ${data.projectId}`);
 
@@ -86,6 +95,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId;
 
     try {
+      // Require active subscription
+      const isActive = await this.subscriptionsService.isActive(userId);
+      if (!isActive) {
+        client.emit('error', { message: 'No active subscription', code: 'NO_SUBSCRIPTION' });
+        return;
+      }
+
       // Check current credit balance before accepting message
       const user = await this.usersService.getUserById(userId);
       const credit = Number(user?.creditBalance || 0);
@@ -141,6 +157,13 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId;
 
     try {
+      // Require active subscription
+      const isActive = await this.subscriptionsService.isActive(userId);
+      if (!isActive) {
+        client.emit('error', { message: 'No active subscription', code: 'NO_SUBSCRIPTION' });
+        return;
+      }
+
       const chatHistory = await this.chatService.getChatHistory(userId, data.projectId);
       client.emit('chat-history', {
         messages: chatHistory,
