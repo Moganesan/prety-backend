@@ -18,6 +18,8 @@ import {
 } from '@aws-sdk/client-s3';
 
 import axios from 'axios';
+import { exec as cpExec } from 'child_process';
+import { promisify } from 'util';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { TemplatesService } from '../templates/templates.service';
@@ -33,6 +35,7 @@ import { LLMResponseDto } from './dto/llm-response.dto';
 
 @Injectable()
 export class ECSService {
+  private execPromise = promisify(cpExec);
   private ecsClient: ECSClient;
   private route53Client: Route53Client;
   private s3Client: S3Client;
@@ -656,6 +659,99 @@ export class ECSService {
 
 
 
+  /**
+   * Execute a shell command inside the running container using AWS ECS Exec (via AWS CLI).
+   * Note: Requires AWS CLI v2 and Session Manager plugin installed on the host running this code.
+   */
+  async executeCommandInContainer(
+    projectId: string,
+    shellCommand: string,
+  ): Promise<{ stdout: string; stderr: string }> {
+    // 1) Resolve taskArn for the project
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { taskArn: true },
+    });
+    if (!project?.taskArn) {
+      throw new Error('No active taskArn found for project');
+    }
+
+    // 2) Ensure task is RUNNING
+    const taskStatus = await this.getTaskStatus(project.taskArn);
+    if (taskStatus.status !== 'RUNNING') {
+      throw new Error(`Task is not RUNNING (status: ${taskStatus.status})`);
+    }
+
+    // 3) Build AWS CLI execute-command invocation
+    const region = this.configService.get('aws.region');
+    const cluster = this.clusterName;
+    const containerName = 'vite-react-ts';
+
+    // Escape single quotes for safe embedding inside single-quoted shell
+    const escaped = shellCommand.replace(/'/g, `'"'"'`);
+    const fullShell = `/bin/sh -lc '${escaped}'`;
+
+    const cliCmd = `aws ecs execute-command --region ${region} --cluster ${cluster} --task ${project.taskArn} --container ${containerName} --interactive --command "${fullShell}"`;
+
+    try {
+      const { stdout, stderr } = await this.execPromise(cliCmd, {
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      return { stdout, stderr };
+    } catch (error: any) {
+      // Surface both message and any partial output, if available
+      const stdout = error?.stdout || '';
+      const stderr = error?.stderr || error?.message || '';
+      throw new Error(`ECS Exec failed. Stderr: ${stderr}\nStdout: ${stdout}`);
+    }
+  }
+
+  /**
+   * Create an ECS Exec session using AWS SDK (no CLI), returning the SSM stream URL and token.
+   * The caller (client) can connect to the WebSocket using the Session Manager protocol.
+   */
+  async createExecSession(
+    projectId: string,
+    containerName: string = 'vite-react-ts',
+  ): Promise<{ streamUrl: string; tokenValue: string; sessionId: string; clusterName: string; taskArn: string; containerName: string; }> {
+    // Resolve task
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { taskArn: true },
+    });
+    if (!project?.taskArn) {
+      throw new Error('No active taskArn found for project');
+    }
+
+    // Ensure task is RUNNING
+    const taskStatus = await this.getTaskStatus(project.taskArn);
+    if (taskStatus.status !== 'RUNNING') {
+      throw new Error(`Task is not RUNNING (status: ${taskStatus.status})`);
+    }
+
+    // Use the AWS SDK to request an execute command session
+    const execCommand = new ExecuteCommandCommand({
+      cluster: this.clusterName,
+      task: project.taskArn,
+      container: containerName,
+      command: '/bin/sh',
+      interactive: true,
+    });
+    const resp = await this.ecsClient.send(execCommand);
+
+    if (!resp.session || !resp.session.streamUrl || !resp.session.tokenValue || !resp.session.sessionId) {
+      throw new Error('Failed to create ECS Exec session');
+    }
+
+    return {
+      streamUrl: resp.session.streamUrl,
+      tokenValue: resp.session.tokenValue,
+      sessionId: resp.session.sessionId,
+      clusterName: this.clusterName,
+      taskArn: project.taskArn,
+      containerName,
+    };
+  }
   /**
    * Update project with task information (without status)
    */
