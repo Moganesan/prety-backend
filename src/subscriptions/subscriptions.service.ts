@@ -84,45 +84,66 @@ export class SubscriptionsService {
   }): Promise<{ action: 'none' | 'created' | 'switched'; subscription?: Subscription }> {
     const { userId, pricingId, period, sourcePaymentId } = params;
     const now = new Date();
-    const active = await this.getActiveSubscription(userId);
 
-    if (active) {
-      if (active.pricingId === pricingId) {
-        // Same plan: do nothing (caller will add credit)
+    // Proactively expire any ACTIVE subscriptions that have passed endAt
+    await this.prisma.subscription.updateMany({
+      where: { userId, status: 'ACTIVE', endAt: { lte: now } },
+      data: { status: SubscriptionStatus.EXPIRED },
+    });
+
+    // Fetch latest ACTIVE subscription (may still be expired by timing, so we check endAt below too)
+    const latestActive = await this.prisma.subscription.findFirst({
+      where: { userId, status: 'ACTIVE' },
+      orderBy: { endAt: 'desc' },
+    });
+
+
+    if (latestActive) {
+      const isStillActive = latestActive.endAt > now;
+      if (isStillActive && latestActive.pricingId === pricingId) {
+        // Same plan and not ended yet: do nothing (caller will add credit)
+        console.log('same plan and not ended yet');
         return { action: 'none' };
       }
-      // Different plan: cancel old and create new starting now
-      await this.prisma.subscription.update({
-        where: { id: active.id },
-        data: { status: SubscriptionStatus.CANCELED, endAt: now },
-      });
+      if (isStillActive && latestActive.pricingId !== pricingId) {
+        // Different plan and current not ended: cancel current and create new starting now
+        console.log('different plan and current not ended');
+        await this.prisma.subscription.update({
+          where: { id: latestActive.id },
+          data: { status: SubscriptionStatus.CANCELED, endAt: now },
+        });
 
-      const endAt = period === 'YEARLY' ? this.addYears(now, 1) : this.addMonths(now, 1);
-      const newSub = await this.prisma.subscription.create({
-        data: {
-          userId,
-          pricingId,
-          status: SubscriptionStatus.ACTIVE,
-          startAt: now,
-          endAt,
-          sourcePaymentId,
-        },
-      });
-      return { action: 'switched', subscription: newSub };
+        const newEndAt = period === 'YEARLY' ? this.addYears(now, 1) : this.addMonths(now, 1);
+        const newSub = await this.prisma.subscription.create({
+          data: {
+            userId,
+            pricingId,
+            status: SubscriptionStatus.ACTIVE,
+            startAt: now,
+            endAt: newEndAt,
+            sourcePaymentId,
+          },
+        });
+        console.log('switched', newSub);
+        return { action: 'switched', subscription: newSub };
+      }
+      // If we are here, latestActive is considered ended; fall-through to create new
     }
 
-    // No active subscription: create new
-    const endAt = period === 'YEARLY' ? this.addYears(now, 1) : this.addMonths(now, 1);
+    // No active (or ended): create new subscription
+    const newEndAt = period === 'YEARLY' ? this.addYears(now, 1) : this.addMonths(now, 1);
     const created = await this.prisma.subscription.create({
       data: {
         userId,
         pricingId,
         status: SubscriptionStatus.ACTIVE,
         startAt: now,
-        endAt,
+        endAt: newEndAt,
         sourcePaymentId,
       },
     });
+
+    console.log('action', 'created');
     return { action: 'created', subscription: created };
   }
 }
