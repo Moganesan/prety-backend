@@ -145,7 +145,7 @@ class IDEAPIServer {
     });
 
     // Development server status check
-    this.app.get('/dev-server/status', this.getDevServerStatus.bind(this));
+    this.app.get('/api/dev-server/status', this.getDevServerStatus.bind(this));
   }
 
   async listFiles(req, res) {

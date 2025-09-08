@@ -145,7 +145,7 @@ class IDEAPIServer {
     });
 
     // Development server status check
-    this.app.get('/dev-server/status', this.getDevServerStatus.bind(this));
+    this.app.get('/api/dev-server/status', this.getDevServerStatus.bind(this));
   }
 
   async listFiles(req, res) {
@@ -733,7 +733,7 @@ class IDEAPIServer {
       });
     } catch (error) {
       res.status(500).json({ success: false, error: error.message });
-    }
+    } 
   }
 
   async getDevServerStatus(req, res) {
