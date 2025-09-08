@@ -6,6 +6,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { AuthModule } from '../auth/auth.module';
 import { UsersModule } from '../users/users.module';
 import { PaymentsModule } from '@/payments/payments.module';
+import { SubscriptionsModule } from '@/subscriptions/subscriptions.module';
 
 @Module({
   imports: [
@@ -13,7 +14,8 @@ import { PaymentsModule } from '@/payments/payments.module';
     forwardRef(() => import('../ecs/ecs.module').then(m => m.ECSModule)),
     AuthModule, // AuthModule already provides JwtModule globally
     UsersModule,
-    PaymentsModule
+    PaymentsModule,
+    SubscriptionsModule,
   ],
   providers: [
     ChatService,
