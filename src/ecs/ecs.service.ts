@@ -691,7 +691,10 @@ export class ECSService {
     const escaped = shellCommand.replace(/'/g, `'"'"'`);
     const fullShell = `/bin/sh -lc '${escaped}'`;
 
-    const cliCmd = `aws ecs execute-command --region ${region} --cluster ${cluster} --task ${project.taskArn} --container ${containerName} --interactive --command "${fullShell}"`;
+    // Escape for embedding inside a double-quoted CLI argument
+    const fullShellForCli = fullShell.replace(/(["\\\$`])/g, '\\$1');
+
+    const cliCmd = `aws ecs execute-command --region ${region} --cluster ${cluster} --task ${project.taskArn} --container ${containerName} --interactive --command "${fullShellForCli}"`;
 
     try {
       const { stdout, stderr } = await this.execPromise(cliCmd, {
