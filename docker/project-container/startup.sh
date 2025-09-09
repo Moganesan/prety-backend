@@ -27,12 +27,6 @@ DEV_PORT=3000
 NGINX_PROD_PORT=80
 API_PORT=8080
 
-# 1. Create a new GitHub repo using the API
-GITHUB_TOKEN=${GITHUB_TOKEN}
-REPO_NAME="project-$PROJECT_ID"
-ORG=${ORG:-"pretty-developer"}
-API_URL="https://api.github.com/orgs/$ORG/repos"
-
 echo "Project ID: $PROJECT_ID"
 echo "Template S3: s3://$TEMPLATE_S3_BUCKET/$TEMPLATE_S3_KEY"
 echo "CLI Tool S3: s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY"
@@ -156,39 +150,7 @@ if [ -f /app/.gitignore ]; then
     fi
 fi
 
-# Create repo
-echo "🌐 Creating GitHub repository..."
-REPO_RESPONSE=$(curl -s -H "Authorization: token $GITHUB_TOKEN" -d "{\"name\":\"$REPO_NAME\"}" $API_URL)
-
-# Debug: Print the response to see what we're working with
-echo "GitHub API Response: $REPO_RESPONSE"
-
-# Extract clone_url using awk (more reliable)
-CLONE_URL=$(echo "$REPO_RESPONSE" | awk -F'"' '/"clone_url"/{print $4}')
-
-if [ -z "$CLONE_URL" ]; then
-    echo "❌ Failed to extract clone_url from response. Response: $REPO_RESPONSE"
-    exit 1
-fi
-
-echo "✅ Created GitHub repository: $REPO_NAME"
-echo "✅ Clone URL: $CLONE_URL"
-
-# 2. Initialize Git in the project directory
-git init
-git config user.name "Pretty AI Bot"
-git config user.email "bot@prety.dev"
-
-# 3. Add remote origin with token authentication
-# Convert HTTPS URL to include token for authentication
-AUTH_URL=$(echo $CLONE_URL | sed "s|https://|https://$GITHUB_TOKEN@|")
-git remote add origin $AUTH_URL
-
-# 4. Commit and push
-git add .
-git commit -m "Initial commit from Pretty AI platform"
-git branch -M main
-git push -u origin main
+:
 
 # Start development server for instant updates
 echo "🚀 Starting development server on port $DEV_PORT..."
