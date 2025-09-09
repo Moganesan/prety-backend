@@ -127,7 +127,7 @@ aws s3 cp s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY cli-tool.zip
 # Extract the CLI tool
 echo "📦 Extracting CLI tool..."
 unzip -q cli-tool.zip -d cli-tool
-cd cli-tool/pretty-cli
+cd cli-tool
 
 # Install CLI tool dependencies
 echo "📦 Installing CLI tool dependencies..."
@@ -147,7 +147,7 @@ cd $PROJECT_DIR/template
 # Run the CLI tool with the prompt using npx
 echo "🤖 Running CLI tool with prompt..."
 echo "Creating new project with: $PROMPT"
-npx --prefix /app/cli-tool/pretty-cli pretty run "$PROMPT"
+npx --prefix /app/cli-tool pretty run "$PROMPT"
 
 # Ensure project has a .gitignore (copy container-level template if present)
 if [ -f /app/.gitignore ]; then

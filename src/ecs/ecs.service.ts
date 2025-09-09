@@ -821,7 +821,7 @@ export class ECSService {
 
       const apiUrl = `${baseUrl}/api/ide/command/run`;
       const escapedPrompt = modificationPrompt.replace(/"/g, '\\"');
-      const commandToRun = `npx --prefix /app/cli-tool/pretty-cli pretty run "${escapedPrompt}" && npm run build`;
+      const commandToRun = `npx --prefix /app/cli-tool pretty run "${escapedPrompt}" && npm run build`;
 
       console.log(`🛰️ Calling IDE API: POST ${apiUrl}`);
       const apiResponse = await axios.post(
@@ -887,7 +887,7 @@ export class ECSService {
 
       // 3. If modification is provided, include it in the command
       if (modificationPrompt) {
-        restartCommand = `/bin/bash -c "cd /app/project/template && npx --prefix /app/cli-tool/pretty-cli pretty run '${modificationPrompt}' && npm run build && npm run dev -- --host 0.0.0.0 --port 3000 &"`;
+        restartCommand = `/bin/bash -c "cd /app/project/template && npx --prefix /app/cli-tool pretty run '${modificationPrompt}' && npm run build && npm run dev -- --host 0.0.0.0 --port 3000 &"`;
       }
 
       // 4. Execute restart command in existing container

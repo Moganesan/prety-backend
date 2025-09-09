@@ -122,13 +122,13 @@ echo "✅ Generated nginx configuration for existing project: $TEMPLATE_DIR"
 # Install CLI tool into /app/cli-tool (if not already present)
 echo "🔧 Ensuring CLI tool is installed..."
 if [ -n "$CLI_TOOL_S3_BUCKET" ] && [ -n "$CLI_TOOL_S3_KEY" ]; then
-    if [ ! -d "/app/cli-tool/pretty-cli" ]; then
+    if [ ! -d "/app/cli-tool" ]; then
         echo "📥 Downloading CLI tool from S3..."
         cd /app
         aws s3 cp s3://$CLI_TOOL_S3_BUCKET/$CLI_TOOL_S3_KEY cli-tool.zip
         echo "📦 Extracting CLI tool..."
         unzip -q cli-tool.zip -d cli-tool
-        cd /app/cli-tool/pretty-cli
+        cd /app/cli-tool
         echo "📦 Installing CLI tool dependencies..."
         npm install
         echo "🔨 Building CLI tool..."
@@ -136,7 +136,7 @@ if [ -n "$CLI_TOOL_S3_BUCKET" ] && [ -n "$CLI_TOOL_S3_KEY" ]; then
         echo "🧹 Cleaning up CLI archive..."
         rm -f /app/cli-tool.zip
     else
-        echo "✅ CLI tool already present at /app/cli-tool/pretty-cli"
+        echo "✅ CLI tool already present at /app/cli-tool"
     fi
 else
     echo "⚠️ CLI_TOOL_S3_BUCKET or CLI_TOOL_S3_KEY not set; skipping CLI install"
