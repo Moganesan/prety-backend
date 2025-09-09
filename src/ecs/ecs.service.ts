@@ -1160,6 +1160,7 @@ export class ECSService {
     userId: string;
     publicIp?: string | null;
     publicUrl?: string | null;
+    previewUrl?: string | null;
     status: string;
     timestamp: string;
   }): Promise<{
@@ -1182,11 +1183,15 @@ export class ECSService {
       };
 
       // Add public URL if available
-      if (webhookData.publicUrl) {
+      if (webhookData.publicUrl && webhookData.publicUrl !== "") {
         const normalizedPublicUrl = webhookData.publicUrl.replace(/\/$/, '');
         updateData.publicUrl = normalizedPublicUrl;
-        // Preview over HTTPS via nginx proxy to Vite dev server
-        updateData.previewUrl = `${normalizedPublicUrl}/preview/`;
+      }
+
+      // Add preview URL if available
+      if (webhookData.previewUrl && webhookData.previewUrl !== "") {
+        const normalizedPreviewUrl = webhookData.previewUrl.replace(/\/$/, '');
+        updateData.previewUrl = normalizedPreviewUrl;
       }
 
 

@@ -256,8 +256,9 @@ if [ -n "$BACKEND_URL" ]; then
     fi
 
     PUBLIC_URL="https://$SUBDOMAIN"
-    echo "📬 Notifying backend with domain: $PUBLIC_URL"
-    WEBHOOK_DATA=$(jq -n --arg projectId "$PROJECT_ID" --arg userId "$USER_ID" --arg publicUrl "$PUBLIC_URL" --arg status "RUNNING" --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{projectId:$projectId,userId:$userId,publicUrl:$publicUrl,status:$status,timestamp:$timestamp}')
+    PREVIEW_URL="https://$PREVIEW_SUBDOMAIN"
+    echo "📬 Notifying backend with domains: $PUBLIC_URL (prod), $PREVIEW_URL (preview)"
+    WEBHOOK_DATA=$(jq -n --arg projectId "$PROJECT_ID" --arg userId "$USER_ID" --arg publicUrl "$PUBLIC_URL" --arg previewUrl "$PREVIEW_URL" --arg status "RUNNING" --arg timestamp "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{projectId:$projectId,userId:$userId,publicUrl:$publicUrl,previewUrl:$previewUrl,status:$status,timestamp:$timestamp}')
     WEBHOOK_SUCCESS=false
     set +e
     for attempt in 1 2 3; do
