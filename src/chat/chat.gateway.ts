@@ -184,12 +184,22 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         message: aiMessage,
         type: 'ai',
       });
-
-      // Stop typing indicator
-      userSocket.emit('ai-typing', {
-        isTyping: false,
-        projectId: aiMessage.projectId
-      });
+      // Manage typing indicator based on LLM stopReason / responseType
+      const stopReason: string = (aiMessage as any)?.stopReason || '';
+      const responseType: string = (aiMessage as any)?.responseType || '';
+      if (stopReason === 'end_turn') {
+        // Release typing when turn ends
+        userSocket.emit('ai-typing', {
+          isTyping: false,
+          projectId: aiMessage.projectId
+        });
+      } else if (stopReason === 'tool_use' || responseType === 'TOOL_CALL') {
+        // Keep/show typing while tools are being used
+        userSocket.emit('ai-typing', {
+          isTyping: true,
+          projectId: aiMessage.projectId
+        });
+      }
     } else {
       console.log(`⚠️ User ${userId} socket not found for AI response notification`);
     }

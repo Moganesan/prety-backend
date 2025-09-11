@@ -1272,6 +1272,7 @@ export class ECSService {
             outputTokens: aiGeneration.outputTokens,
             cost: aiGeneration.cost,
             responseType: aiGeneration.responseType,
+            stopReason: llmResponseData.stopReason,
           };
 
           await this.chatGateway.notifyAIResponse(aiGeneration.userId, aiMessage);
