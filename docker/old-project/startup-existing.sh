@@ -169,11 +169,10 @@ else
     HAVE_DIST=false
 fi
 
-# Start development server for live updates
-echo "🚀 Starting development server on port $DEV_PORT..."
-npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open > /tmp/dev-server.log 2>&1 &
-DEV_SERVER_PID=$!
-echo "✅ Development server started (PID: $DEV_SERVER_PID)"
+# Start development server via PM2 for live updates
+echo "🚀 Starting development server on port $DEV_PORT using PM2..."
+pm2 start "npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open" --name dev-$PROJECT_ID --cwd $TEMPLATE_DIR --time || true
+echo "✅ PM2 process started (name: dev-$PROJECT_ID)"
 
 # Wait for development server to be ready
 echo "⏳ Waiting for development server to be ready..."
@@ -189,10 +188,8 @@ done
 # Verify development server is working
 if ! curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
     echo "❌ Development server failed to start. Checking logs..."
-    if [ -f /tmp/dev-server.log ]; then
-        echo "📋 Development server logs:"
-        cat /tmp/dev-server.log
-    fi
+    echo "📋 PM2 logs:"
+    pm2 logs dev-$PROJECT_ID --lines 100 || true
     exit 1
 fi
 

@@ -152,22 +152,10 @@ fi
 
 :
 
-# Start development server for instant updates
-echo "🚀 Starting development server on port $DEV_PORT..."
-cd $PROJECT_DIR/template && npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open > /tmp/dev-server.log 2>&1 &
-DEV_SERVER_PID=$!
-echo "✅ Development server started (PID: $DEV_SERVER_PID)"
-
-# Wait a moment for the server to start
-sleep 3
-
-# Check if the process is still running
-if ! kill -0 $DEV_SERVER_PID 2>/dev/null; then
-    echo "❌ Development server process died. Logs:"
-    cat /tmp/dev-server.log
-    echo "❌ Development server failed to start"
-    exit 1
-fi
+# Start development server under PM2 for instant updates
+echo "🚀 Starting development server on port $DEV_PORT using PM2..."
+pm2 start "npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open" --name dev-$PROJECT_ID --cwd $PROJECT_DIR/template --time || true
+echo "✅ PM2 process started (name: dev-$PROJECT_ID)"
 
 # Build the project for production (in background) - with error handling
 echo "🔨 Building project for production..."
@@ -203,17 +191,15 @@ else
         cat /tmp/dev-server.log
     fi
     
-    echo "🔄 Attempting to restart development server..."
-    cd $PROJECT_DIR/template
-    npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open > /tmp/dev-server-retry.log 2>&1 &
-    DEV_SERVER_PID=$!
+    echo "🔄 Attempting to restart development server via PM2..."
+    pm2 restart dev-$PROJECT_ID || pm2 start "npm run dev -- --host 0.0.0.0 --port $DEV_PORT --no-open" --name dev-$PROJECT_ID --cwd $PROJECT_DIR/template --time
     sleep 5
     
     if curl -f http://localhost:$DEV_PORT > /dev/null 2>&1; then
         echo "✅ Development server restarted successfully"
     else
-        echo "❌ Development server restart failed. Final logs:"
-        cat /tmp/dev-server-retry.log
+        echo "❌ Development server restart failed. Check PM2 logs:"
+        pm2 logs dev-$PROJECT_ID --lines 100 || true
         echo "📝 Container startup failed at $(date)"
         echo "❌ Development server restart failed"
         exit 1

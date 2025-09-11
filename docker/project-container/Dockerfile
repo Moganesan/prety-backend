@@ -49,7 +49,7 @@ COPY ide-api-server.js /app/
 COPY .gitignore /app/.gitignore
 
 # Install Express.js for the API server
-RUN npm install express
+RUN npm install express pm2 -g && npm install express
 
 # Set permissions for startup script (do this as root)
 RUN chmod +x /app/startup.sh

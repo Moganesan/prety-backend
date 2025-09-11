@@ -164,24 +164,26 @@ export class IDEService {
   }
 
   async startDevServer(projectId: string) {
-    // Check if port 3000 is already listening
+    // Use PM2 to run dev server in the background with a stable name per project
+    const name = `dev-${projectId}`;
+
+    // Check if already running on :3000
     const checkCmd = 'ss -ltnp 2>/dev/null | grep -q ":3000" && echo LISTENING || echo NOT';
     const check = await this.ecsService.executeCommandInContainer(projectId, checkCmd);
     const isListening = /LISTENING/.test((check.stdout || '').trim());
-
     if (isListening) {
       return { started: false, message: 'Dev server already running on port 3000' };
     }
 
-    // Start the dev server in background
-    const cmd = `cd /app/project/template && nohup npm run dev -- --host 0.0.0.0 --port 3000 >/dev/null 2>&1 &`;
-    await this.ecsService.executeCommandInContainer(projectId, cmd);
+    // Start dev server managed by pm2
+    const startCmd = `pm2 start \"npm run dev -- --host 0.0.0.0 --port 3000 --no-open\" --name ${name} --cwd /app/project/projects/${projectId}/template --time`;
+    await this.ecsService.executeCommandInContainer(projectId, startCmd);
     return { started: true };
   }
 
   async stopDevServer(projectId: string) {
-    // Stop whatever is listening on :3000 if present
-    const cmd = `PID=$(ss -ltnp 2>/dev/null | awk '/:3000/{print $NF}' | sed -n 's/.*pid=\\([0-9]\\+\\).*/\\1/p' | head -n1); if [ -n "$PID" ]; then kill $PID || true; fi`;
+    const name = `dev-${projectId}`;
+    const cmd = `pm2 delete ${name} || true`;
     await this.ecsService.executeCommandInContainer(projectId, cmd);
     return { stopped: true };
   }
@@ -200,10 +202,10 @@ export class IDEService {
 
       // Use nginx configuration:
       // - Port 80: Production build (nginx serves static files) + API proxy
-      // - Port 3000: Development server (direct access)
+      // - previewUrl: Development server proxied via nginx to port 3000
       return {
         production: container.publicUrl, // Port 80 - production build (nginx serves static files)
-        development: `${container.publicUrl}:3000`, // Port 3000 - development mode (direct Vite dev server)
+        development: container.previewUrl || undefined, // Preview subdomain proxies dev server
         api: `${container.publicUrl}/api` // Port 80 - IDE API (nginx proxy to port 8080)
       };
     } catch (error) {
@@ -217,12 +219,12 @@ export class IDEService {
     try {
       const ecsStatus = await this.ecsService.getContainerStatus(projectId);
       if (!ecsStatus || ecsStatus.status !== 'RUNNING') {
-        // Return a safe default when the task isn't up yet
-        const fallbackUrl = ecsStatus?.publicUrl ? `${ecsStatus.publicUrl}:3000` : undefined;
+        // Return a safe default and prefer previewUrl if present
+        const container = await this.getContainerStatus(projectId);
         return {
           isRunning: false,
           port: 3000,
-          url: fallbackUrl,
+          url: container?.previewUrl || undefined,
           pid: undefined,
         };
       }
@@ -242,7 +244,7 @@ export class IDEService {
       const pid = undefined;
 
       const container = await this.getContainerStatus(projectId);
-      const url = container?.publicUrl ? `${container.publicUrl}:3000` : undefined;
+      const url = container?.previewUrl || undefined;
 
       console.log('isListening', isListening);
       console.log('url', url);
