@@ -90,6 +90,8 @@ export class ECSService {
       this.configService.get('aws.domainName') || 'prettyai.dev';
   }
 
+  // Always use On-Demand Fargate to ensure 24/7 availability
+
   /**
    * Create a new project container with Route 53 domain assignment
    */
@@ -342,8 +344,7 @@ export class ECSService {
       taskDefinition: this.oldProjectTaskDefinitionArn, // Use old-project task definition
       enableExecuteCommand: true, // Enable execute command for container interactions
       capacityProviderStrategy: [
-        { capacityProvider: 'FARGATE_SPOT', weight: 1 }, // Use Spot for cost optimization
-        { capacityProvider: 'FARGATE', weight: 0 },
+        { capacityProvider: 'FARGATE', weight: 1 },
       ],
       networkConfiguration: {
         awsvpcConfiguration: {
@@ -469,8 +470,7 @@ export class ECSService {
       taskDefinition: this.taskDefinitionArn,
       enableExecuteCommand: true, // Enable execute command for container interactions
       capacityProviderStrategy: [
-        { capacityProvider: 'FARGATE_SPOT', weight: 1 }, // Use Spot for cost optimization
-        { capacityProvider: 'FARGATE', weight: 0 },
+        { capacityProvider: 'FARGATE', weight: 1 },
       ],
       networkConfiguration: {
         awsvpcConfiguration: {
