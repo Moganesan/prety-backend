@@ -398,7 +398,11 @@ export class ECSService {
               {
                 name: "DEMO_AI",
                 value: process.env.NODE_ENV === 'production' ? 'false' : 'true'
-              }
+              },
+              {
+                name: 'ANTHROPIC_API_KEY',
+                value: this.configService.get('anthropic.apiKey') || '',
+              },
               // Note: No TEMPLATE_S3_BUCKET, CLI_TOOL_S3_BUCKET, PROMPT, etc. 
               // since we're using existing project files from EFS
             ],
@@ -804,53 +808,24 @@ export class ECSService {
         );
       }
 
-      // 3. Trigger modification via container IDE API instead of ECS Exec
-      console.log(
-        `🔄 Triggering IDE API command in existing container for project ${projectId}`,
-      );
-
-      // Fetch latest publicUrl for this project (set by container-ready webhook)
-      const projectRecord = await this.prisma.project.findUnique({
-        where: { id: projectId },
-        select: { publicUrl: true },
-      });
-
-      const baseUrl = projectRecord?.publicUrl?.replace(/\/$/, '');
-      if (!baseUrl) {
-        throw new Error(
-          'Project publicUrl not available. Ensure container-ready webhook has updated the project with a reachable publicUrl.',
-        );
-      }
-
-      const apiUrl = `${baseUrl}/api/ide/command/run`;
+      // 3. Kick off modification INSIDE the container via ECS Exec (non-blocking)
+      console.log(`🛰️ Starting modification inside container via ECS Exec`);
       const escapedPrompt = modificationPrompt.replace(/"/g, '\\"');
-      const commandToRun = `npx --prefix /app/cli-tool pretty run "${escapedPrompt}" && npm run build`;
-
-      console.log(`🛰️ Calling IDE API: POST ${apiUrl}`);
-      const apiResponse = await axios.post(
-        apiUrl,
-        {
-          command: commandToRun,
-          cwd: '',
-        },
-        {
-          timeout: 120000,
-        },
-      );
-
-      if (!apiResponse.data?.success) {
-        const errMsg = apiResponse.data?.error || 'Unknown IDE API error';
-        console.error('❌ IDE API command failed:', errMsg, apiResponse.data);
-        throw new Error(`IDE API command failed: ${errMsg}`);
+      const backgroundCmd = `cd /app/project/projects/${projectId}/template && (npx --prefix /app/cli-tool pretty run "${escapedPrompt}" && npm run build) > /tmp/pretty-build-${projectId}.log 2>&1 & echo $!`;
+      try {
+        const execResult = await this.executeCommandInContainer(projectId, backgroundCmd);
+        if (execResult.stdout) {
+          console.log('📤 Exec stdout:', execResult.stdout.substring(0, 2000));
+        }
+        if (execResult.stderr) {
+          console.log('📥 Exec stderr:', execResult.stderr.substring(0, 2000));
+        }
+      } catch (e) {
+        console.error('❌ Failed to start background build in container:', e);
+        throw e;
       }
 
-      console.log('✅ IDE API command executed');
-      if (apiResponse.data.stdout) {
-        console.log('📤 IDE stdout:', apiResponse.data.stdout.substring(0, 2000));
-      }
-      if (apiResponse.data.stderr) {
-        console.log('📥 IDE stderr:', apiResponse.data.stderr.substring(0, 2000));
-      }
+      // Do not wait for completion. The container will call /api/ecs/llm-response webhook when done.
 
       // 4. Update project status to RUNNING
       // Status will be managed by AWS ECS - no need to update database
