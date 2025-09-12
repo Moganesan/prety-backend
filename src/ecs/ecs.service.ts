@@ -811,7 +811,7 @@ export class ECSService {
       // 3. Kick off modification INSIDE the container via ECS Exec (non-blocking)
       console.log(`🛰️ Starting modification inside container via ECS Exec`);
       const escapedPrompt = modificationPrompt.replace(/"/g, '\\"');
-      const backgroundCmd = `cd /app/project/projects/${projectId}/template && (npx --prefix /app/cli-tool pretty run "${escapedPrompt}" && npm run build) > /tmp/pretty-build-${projectId}.log 2>&1 & echo $!`;
+      const backgroundCmd = `cd /app/project/projects/${projectId}/template && npx --prefix /app/cli-tool pretty run "${escapedPrompt}"`;
       try {
         const execResult = await this.executeCommandInContainer(projectId, backgroundCmd);
         if (execResult.stdout) {
