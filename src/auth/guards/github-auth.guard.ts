@@ -17,6 +17,19 @@ export class GithubOauthGuard extends AuthGuard('github') {
             failureRedirect: `${frontendUrl}/login?oauth=github&error=${encodeURIComponent(errorParam)}`,
         } as any;
     }
+
+    handleRequest(err: any, user: any, info: any, context: ExecutionContext) {
+        const req = context.switchToHttp().getRequest();
+        const res = context.switchToHttp().getResponse();
+        const frontendUrl = this.configService.get('frontend.url');
+        const errorParam = req?.query?.error || info?.message || 'access_denied';
+
+        if (err || !user) {
+            res.redirect(`${frontendUrl}/login?oauth=github&error=${encodeURIComponent(errorParam)}`);
+            return null;
+        }
+        return user;
+    }
 }
 
 
