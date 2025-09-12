@@ -4,6 +4,7 @@ import { Response } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '@/users/users.service';
+import { GithubOauthGuard } from '@/auth/guards/github-auth.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -66,11 +67,11 @@ export class AuthController {
   }
 
   @Get('github')
-  @UseGuards(AuthGuard('github'))
+  @UseGuards(GithubOauthGuard)
   async githubAuth() { }
 
   @Get('github/callback')
-  @UseGuards(AuthGuard('github'))
+  @UseGuards(GithubOauthGuard)
   async githubAuthRedirect(@Req() req, @Res() res: Response) {
     const email = req.user.email;
     const fullname = req.user.firstname || req.user.displayName || 'GitHub User';
