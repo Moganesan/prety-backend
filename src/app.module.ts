@@ -44,6 +44,11 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
         GOOGLE_CLIENT_SECRET: Joi.string().required(),
         GOOGLE_CALLBACK_URL: Joi.string().required(),
 
+        // GitHub OAuth
+        GITHUB_CLIENT_ID: Joi.string().required(),
+        GITHUB_CLIENT_SECRET: Joi.string().required(),
+        GITHUB_CALLBACK_URL: Joi.string().required(),
+
         // Security
         COOKIE_SECRET: Joi.string().required(),
 
