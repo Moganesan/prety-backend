@@ -7,6 +7,7 @@ import { PrismaModule } from '@/prisma/prisma.module';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { GoogleStrategy } from '@/auth/strategies/google.strategy';
+import { GithubStrategy } from '@/auth/strategies/github.strategy';
 import { LocalStrategy } from '@/auth/strategies/local.strategy';
 import { AuthController } from './auth.controller';
 import * as fs from 'fs';
@@ -27,6 +28,6 @@ import * as fs from 'fs';
       publicKey: fs.readFileSync(process.cwd() + '/keys/public.key'),
     }),
   ],
-  providers: [AuthResolver, AuthService, LocalStrategy, GoogleStrategy],
+  providers: [AuthResolver, AuthService, LocalStrategy, GoogleStrategy, GithubStrategy],
 })
-export class AuthModule {}
+export class AuthModule { }
