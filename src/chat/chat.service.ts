@@ -106,6 +106,20 @@ export class ChatService {
     return this.getChatHistory(userId, projectId);
   }
 
+  async hasPendingToolCall(userId: string, projectId?: string): Promise<boolean> {
+    const latest = await this.prisma.aIGeneration.findFirst({
+      where: {
+        userId,
+        ...(projectId ? { projectId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { responseType: true, stopReason: true },
+    });
+    if (!latest) return false;
+    // Consider a pending tool call if the last event indicates a tool usage phase
+    return (latest.responseType as any) === 'TOOL_CALL' || (latest.stopReason || '') === 'tool_use';
+  }
+
   async triggerAIResponse(userId: string, userChatId: string, projectId?: string): Promise<void> {
     // Get the user's latest message
     const userChat = await this.prisma.userChat.findUnique({

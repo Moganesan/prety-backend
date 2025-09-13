@@ -63,6 +63,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     console.log(`👤 User ${user.email} (${userId}) accessing project ${data.projectId}`);
 
+    // If there is a pending tool call for this project, keep UI in typing state
+    try {
+      const pending = await this.chatService.hasPendingToolCall(userId, data.projectId);
+      if (pending) {
+        client.emit('ai-typing', {
+          isTyping: true,
+          projectId: data.projectId,
+        });
+      }
+    } catch (e) {
+      // ignore
+    }
+
     // Send current chat history directly to this user only
     try {
       const chatHistory = await this.chatService.getProjectChatHistory(userId, data.projectId);
