@@ -43,6 +43,11 @@ class CreatePaymentLinkDto {
   @IsIn(['MONTHLY', 'YEARLY'])
   @IsString()
   period: string;
+
+  @IsOptional()
+  @IsIn(['INR', 'USD'])
+  @IsString()
+  currency?: string;
 }
 
 @Controller('payments')
@@ -56,6 +61,7 @@ export class PaymentsController {
     return this.payments.createPaymentLink(user.id, user.email, {
       plan: body.plan,
       period: body.period,
+      currency: body.currency,
     });
   }
 

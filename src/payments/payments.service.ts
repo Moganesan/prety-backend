@@ -15,6 +15,7 @@ interface CreateOrderInput {
 interface CreatePaymentLinkInput {
   plan: string;
   period: string;
+  currency?: string;
 }
 
 @Injectable()
@@ -67,10 +68,14 @@ export class PaymentsService {
 
   async createPaymentLink(userId: string, email: string, input: CreatePaymentLinkInput) {
     const pricings = await this.prisma.pricing.findMany({
-      where: { name: { equals: input.plan, mode: 'insensitive' }, period: input.period as any },
+      where: { 
+        name: { equals: input.plan, mode: 'insensitive' }, 
+        period: input.period as any,
+        ...(input.currency ? { currency: input.currency } : {})
+      },
     });
     if (!pricings.length) {
-      throw new BadRequestException('Plan not found');
+      throw new BadRequestException('Plan not found for the specified currency');
     }
     const pricing = pricings[0];
     if (pricing.amount <= 0) {
@@ -78,12 +83,13 @@ export class PaymentsService {
     }
 
     const amountToCharge = pricing.period === 'YEARLY' ? pricing.amount * 12 : pricing.amount;
+    const currency = input.currency || pricing.currency || 'INR';
 
     const payment = await this.prisma.payment.create({
       data: {
         userId: userId,
         amount: amountToCharge,
-        currency: pricing.currency || 'INR',
+        currency: currency,
         notes: {
           plan: pricing.name,
           period: pricing.period,
@@ -100,7 +106,7 @@ export class PaymentsService {
 
     const payload: any = {
       amount: amountToCharge,
-      currency: pricing.currency || 'INR',
+      currency: currency,
       description: pricing.description + "\n" + pricing.period || 'Payment',
       notes: {
         plan: pricing.name,

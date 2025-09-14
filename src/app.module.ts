@@ -18,6 +18,7 @@ import { IDEModule } from './ide/ide.module';
 import { ChatModule } from './chat/chat.module';
 import { PaymentsModule } from './payments/payments.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+import { GeoLocationModule } from './geo-location/geo-location.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -176,6 +177,7 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module';
     ChatModule,
     PaymentsModule,
     SubscriptionsModule,
+    GeoLocationModule,
   ],
   controllers: [AppController],
   providers: [AppService, AppResolver],
