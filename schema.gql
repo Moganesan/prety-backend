@@ -183,6 +183,11 @@ type RenameResult {
   message: String!
 }
 
+type GeoLocation {
+  ip: String
+  country: String
+}
+
 type Query {
   health: String!
   verifyEmail(token: String!): VerifyEmail!
@@ -206,6 +211,7 @@ type Query {
   getProjectUrls(projectId: String!): ProjectUrls!
   getDevServerStatus(projectId: String!): DevServerStatus!
   getProjectInfo(projectId: String!): ProjectInfo!
+  getLocation(ip: String!): GeoLocation
 }
 
 input PaginationInput {
