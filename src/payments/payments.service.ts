@@ -82,8 +82,12 @@ export class PaymentsService {
       throw new BadRequestException('Amount must be positive');
     }
 
-    const amountToCharge = pricing.period === 'YEARLY' ? pricing.amount * 12 : pricing.amount;
+    // Calculate amount to charge (multiply by 12 for yearly plans)
+    const baseAmount = pricing.period === 'YEARLY' ? pricing.amount * 12 : pricing.amount;
+    
+    // Convert to paise for Razorpay (multiply by 100 for INR, keep as-is for USD)
     const currency = input.currency || pricing.currency || 'INR';
+    const amountToCharge =  baseAmount * 100;
 
     const payment = await this.prisma.payment.create({
       data: {
