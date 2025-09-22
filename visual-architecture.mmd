@@ -1,0 +1,113 @@
+graph TB
+    %% User Layer
+    USER[👤 User]
+    
+    %% Frontend Layer
+    subgraph "🖥️ Frontend Layer"
+        FE[⚛️ React Frontend<br/>Port 3000]
+        WS[🔌 WebSocket Client<br/>Real-time Chat]
+    end
+
+    %% Backend Layer
+    subgraph "⚙️ Backend Services"
+        API[🚀 NestJS Backend<br/>Port 5050]
+        GQL[📊 GraphQL API]
+        REST[🌐 REST API]
+        WS_GW[💬 WebSocket Gateway<br/>Socket.IO]
+    end
+
+    %% Database Layer
+    subgraph "🗄️ Database Layer"
+        DB[(🐘 PostgreSQL<br/>Prisma ORM)]
+        REDIS[(🔴 Redis<br/>Session Store)]
+    end
+
+    %% AWS Services
+    subgraph "☁️ AWS Infrastructure"
+        subgraph "🐳 ECS Fargate"
+            CONTAINER[📦 Project Containers<br/>Vite React Apps]
+            PM2[⚡ PM2 Process Manager<br/>Dev Server Management]
+        end
+        
+        subgraph "💾 Storage & Networking"
+            EFS[📁 EFS File System<br/>Project Files]
+            S3[🪣 S3 Bucket<br/>Templates & Assets]
+            ALB[⚖️ Application Load Balancer<br/>SSL Termination]
+            R53[🌍 Route 53<br/>DNS Management]
+        end
+        
+        subgraph "🎯 Container Orchestration"
+            ECS[🎪 ECS Cluster<br/>pretty-deployments]
+            TASK[📋 Task Definitions<br/>Fargate On-Demand]
+        end
+    end
+
+    %% CLI Tool
+    subgraph "🛠️ CLI Tool"
+        CLI[💻 Pretty CLI<br/>AI Code Assistant]
+        LLM[🤖 LLM Integration<br/>Code Generation]
+        FS[📝 File System<br/>Code Modifications]
+    end
+
+    %% External Services
+    subgraph "🌐 External Services"
+        RAZORPAY[💳 Razorpay<br/>Payment Processing]
+        GEO[📍 IP Geolocation<br/>ipwho.is]
+    end
+
+    %% User Interactions
+    USER --> FE
+    USER --> WS
+
+    %% Frontend to Backend
+    FE --> API
+    WS --> WS_GW
+    WS_GW --> API
+
+    %% Backend Internal
+    API --> GQL
+    API --> REST
+    API --> DB
+    API --> REDIS
+
+    %% Backend to AWS
+    API --> ECS
+    ECS --> CONTAINER
+    CONTAINER --> EFS
+    CONTAINER --> PM2
+    API --> S3
+
+    %% CLI Tool Integration
+    CONTAINER --> CLI
+    CLI --> LLM
+    CLI --> FS
+    FS --> EFS
+
+    %% External Integrations
+    API --> RAZORPAY
+    API --> GEO
+
+    %% Load Balancer
+    ALB --> API
+    R53 --> ALB
+
+    %% Container Management
+    ECS --> TASK
+    TASK --> CONTAINER
+
+    %% Styling
+    classDef frontend fill:#e1f5fe,stroke:#01579b,stroke-width:2px,color:#000
+    classDef backend fill:#f3e5f5,stroke:#4a148c,stroke-width:2px,color:#000
+    classDef database fill:#e8f5e8,stroke:#1b5e20,stroke-width:2px,color:#000
+    classDef aws fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#000
+    classDef cli fill:#fce4ec,stroke:#880e4f,stroke-width:2px,color:#000
+    classDef external fill:#f1f8e9,stroke:#33691e,stroke-width:2px,color:#000
+    classDef user fill:#ffebee,stroke:#c62828,stroke-width:3px,color:#000
+
+    class FE,WS frontend
+    class API,GQL,REST,WS_GW backend
+    class DB,REDIS database
+    class ECS,CONTAINER,PM2,EFS,S3,ALB,R53,TASK aws
+    class CLI,LLM,FS cli
+    class RAZORPAY,GEO external
+    class USER user
